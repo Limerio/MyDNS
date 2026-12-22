@@ -1,0 +1,134 @@
+# Rust backend architecture
+
+The Rust backend in `apps/backend-rs` will replace the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
+
+Today the crate loads its configuration, opens the database, serves `GET /health` and shuts down cleanly. It does not answer DNS queries yet. `deploy/` still ships the Node backend.
+
+| Area | Ticket |
+|---|---|
+| Storage operations, migrations, default data | RDNS-2 |
+| DNS engine | RDNS-3 |
+| Blocklists and rules | RDNS-4 |
+| Workers and live events | RDNS-5 |
+| REST API, auth, WebSocket, static files | RDNS-6 |
+| Pi packaging and benchmarks | RDNS-7 |
+| Validation on the Pi | RDNS-8 |
+
+## Modules
+
+```text
+            UDP/TCP 53                         HTTP 3000
+                |                                  |
+              dns ----> filter                    api
+                |         ^                      /   \
+ bounded channel|         | swap new index      /     \
+                v         |                    v       v
+              workers ----+-----------------> db    live events
+```
+
+| Module | Owns | Must not |
+|---|---|---|
+| `config` | Every environment variable except `RUST_LOG`, parsed once into typed values | Be bypassed by reading the environment elsewhere |
+| `db` | The `Storage` trait and its three backends | Leak driver types to other modules |
+| `dns` | Listeners, wire format, cache, upstreams, rate limiting | Call `db`, or wait for anything except an upstream |
+| `filter` | Blocklist parsing, domain index, snapshot, rules | Lock or do I/O during a lookup |
+| `workers` | Log writer, retention, devices, rollups, sync schedule | Use an unbounded queue |
+| `api` | HTTP and WebSocket | Contain SQL or DNS logic |
+
+## Storage
+
+`DB_BACKEND` selects one implementation of `db::Storage` at startup. The rest of the code holds an `Arc<dyn Storage>`. Dynamic dispatch costs nanoseconds against a database round trip, and it avoids a type parameter on every module.
+
+| Backend | Driver | Connection | Meant for |
+|---|---|---|---|
+| `sqlite` (default) | `sqlx`, SQLite compiled in | `DATA_DIR/mydns.db`, WAL mode | A Pi 3B with nothing else to run |
+| `postgres` | `sqlx` | `DATABASE_URL` | An existing PostgreSQL server |
+| `mongodb` | `mongodb` | `MONGODB_URI` | Existing MyDNS data |
+
+Startup fails if the database does not answer. The trait covers only `ping` and `close` for now. RDNS-2 adds one method per operation in `apps/backend/src/db/repositories.ts`, with these constraints:
+
+- Methods take and return MyDNS types, never rows or documents. `StorageError` hides the driver error for the same reason.
+- Writes on the query path are batched. Inserting one row per query would wear out an SD card.
+- Log retention is an explicit operation. MongoDB can expire documents with a TTL index, SQLite and PostgreSQL cannot.
+
+MongoDB 4.4.18 is the last release that runs on the Pi 3B's ARMv8.0 cores, so the driver must keep supporting MongoDB 4.4. PostgreSQL and MongoDB memory is not part of the budget below. On a Pi 3B, run them on another machine.
+
+## Raspberry Pi 3B budget
+
+The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS, 100 Mbit/s Ethernet and an SD card. These are targets. RDNS-7 measures them on ARM, RDNS-8 on the Pi itself.
+
+### Memory: under 80 MB RSS
+
+This applies to the SQLite backend with default settings and the default blocklists, Steven Black and OISD Big. They held 309,051 distinct entries on 2026-12-21.
+
+| Part | Budget | Bound |
+|---|---|---|
+| Runtime, code, TLS, drivers | 15 MB | Fixed |
+| Domain index | 24 MB | 12 MB per index, and two exist during a reload. That leaves about 40 bytes per entry |
+| DNS cache | 10 MB | `cacheMaxEntries` (10,000), about 1 KB each |
+| SQLite page cache | 8 MB | 4 connections × 2 MB `cache_size` |
+| Query log queue | 2 MB | 4,096 entries. When full, drop the log entry, never delay the DNS answer |
+| Rate limiter and device maps | 2 MB | 4,096 clients each, idle ones evicted |
+| HTTP and WebSocket | 4 MB | Capped connections, a fixed-size broadcast buffer |
+| Headroom, fragmentation | 14 MB | |
+| **Total** | **79 MB** | |
+
+Blocklists are parsed as a stream. A downloaded list is never held in memory whole.
+
+### Latency and CPU
+
+| Metric | Target |
+|---|---|
+| Cached or blocked answer, p99, from packet read to packet written | < 1 ms |
+| Overhead added to a forwarded query, p99, same measure without the upstream wait | < 1 ms |
+| Start to first DNS answer, with a blocklist snapshot on disk | < 5 s |
+| CPU when idle | < 2% of one core |
+| Blocklist rebuild | At most one core, with the latency targets still met |
+
+These follow from the targets:
+
+- Tokio runs one worker thread per core. Parsing, index builds and password hashing go to `spawn_blocking`.
+- DNS starts from the snapshot on disk and does not wait for blocklist downloads.
+- A reload builds a new index and swaps the pointer. Queries never wait for a lock.
+
+## Crates
+
+| Need | Crate | Why |
+|---|---|---|
+| Async runtime | `tokio` | `axum`, `sqlx` and `mongodb` all need it |
+| HTTP | `axum` | Small layer over `hyper`, with WebSocket support |
+| SQLite and PostgreSQL | `sqlx` | One driver API and one migration tool for both, SQLite bundled. The `macros` feature is off, so builds need no live database |
+| MongoDB | `mongodb` | Official driver |
+| TLS | `rustls` with `aws-lc-rs` | No OpenSSL to cross-compile. The MongoDB driver requires `aws-lc-rs`, so `sqlx` uses it too rather than linking a second crypto library |
+| Logs | `tracing` | Structured fields, filtered with `RUST_LOG` |
+| Errors | `thiserror` | Typed errors per module |
+
+Planned, to be confirmed by the ticket that adds them:
+
+| Need | Candidate | Ticket |
+|---|---|---|
+| DNS wire format | `hickory-proto` | RDNS-3 |
+| Swapping the index and rules | `arc-swap` | RDNS-4 |
+| Domain index | Sorted arena or `fst`, chosen by measured size and lookup time | RDNS-4 |
+| Rule patterns | `regex`. It has no lookaround or backreferences, unlike the JavaScript rules it replaces | RDNS-4 |
+| Password hashes | `bcrypt`, to keep existing hashes valid | RDNS-6 |
+| Allocator | Default one, or `mimalloc` if fragmentation breaks the budget | RDNS-7 |
+
+## Configuration
+
+Variables and defaults are listed in the [README](../README.md#configuration). Differences from the Node backend:
+
+- `DNS_PORT` defaults to 53 and `DATA_DIR` to `/data`, the values Compose already sets. Node defaulted to 5353 and `./data`.
+- An empty variable counts as unset. An invalid one stops startup with an error that names it.
+- `DNS_BIND` must be an IP address.
+- `DB_BACKEND` defaults to `sqlite`. An existing MongoDB deployment must set `DB_BACKEND=mongodb`. If only `MONGODB_URI` is set, the backend starts on SQLite and logs a warning.
+- `NODE_ENV` is not read.
+
+## Toolchain
+
+pnpm manages both ecosystems, so contributors do not need `rustup`.
+
+- `rust-toolchain.toml` pins the Rust version. `pnpm install` downloads it and links it into `.pnpm/rust`.
+- `cargo.enabled` in `pnpm-workspace.yaml` makes `pnpm install` fetch the crates in `Cargo.lock`. pnpm marks this feature as experimental. A plain `cargo build` still works without it.
+- `pnpm run` and `pnpm exec` use the pinned toolchain. Calling `cargo` directly uses whatever is on your `PATH`.
+- To add a crate, run `pnpm add crate:<name>` in `apps/backend-rs`. After editing `Cargo.toml` by hand, run `pnpm exec cargo check` to update `Cargo.lock`: `pnpm install` keeps the existing one, and the `rust:*` scripts refuse an outdated one.

@@ -1,0 +1,12 @@
+packages:
+  - packages/*
+  - apps/*
+
+# pnpm also installs the Rust toolchain (rust-toolchain.toml) and the crates in
+# Cargo.lock. See https://pnpm.io/cargo
+cargo:
+  enabled: true
+
+allowBuilds:
+  esbuild: true
+  msw: false

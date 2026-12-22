@@ -5,3 +5,7 @@ dist/
 *.log
 .DS_Store
 data/
+# Rust
+target/
+# Written by pnpm install: linked crates and Rust toolchain
+.pnpm/

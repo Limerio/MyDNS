@@ -14,7 +14,29 @@ Alternative locale à Pi-hole / AdGuard Home — serveur DNS filtrant self-hoste
 ### Prérequis
 
 - [Node.js](https://nodejs.org) ≥ 20 (22 LTS recommandé)
+- [pnpm](https://pnpm.io/installation) 12
 - MongoDB (local ou Docker)
+
+pnpm installe aussi la toolchain Rust et les crates : `rustup` n'est pas nécessaire.
+
+### Commandes
+
+```bash
+pnpm install
+pnpm build          # shared, frontend et backend Node
+pnpm typecheck
+pnpm dev:all        # backend Node (port 3000) + frontend (port 5173)
+```
+
+Le backend Rust (`apps/backend-rs`) est en cours de réécriture et ne répond pas encore aux requêtes DNS. Voir [docs/architecture.md](docs/architecture.md).
+
+```bash
+pnpm rust:check
+pnpm rust:test
+pnpm rust:lint
+pnpm rust:build
+DATA_DIR=./data pnpm rust:dev
+```
 
 ## Production
 
@@ -39,9 +61,19 @@ Monolithe modulaire TypeScript :
 
 | Variable | Défaut | Description |
 |----------|--------|-------------|
-| `MONGODB_URI` | `mongodb://mongo:27017/mydns` | Connexion MongoDB |
 | `ADMIN_USERNAME` | `admin` | Identifiant admin |
 | `ADMIN_PASSWORD` | `changeme` | Mot de passe admin |
-| `DNS_PORT` | `53` | Port DNS (5353 en dev) |
+| `JWT_SECRET` | `dev-secret-change-me` | Secret sessions, à changer |
+| `DNS_PORT` | `53` (Node : `5353`) | Port DNS |
+| `DNS_BIND` | `0.0.0.0` | Adresse d'écoute DNS |
 | `HTTP_PORT` | `3000` | Port interface web |
-| `JWT_SECRET` | — | Secret sessions |
+| `DATA_DIR` | `/data` (Node : `./data`) | Dossier des données |
+| `MONGODB_URI` | `mongodb://localhost:27017/mydns` | Connexion MongoDB |
+
+Backend Rust uniquement :
+
+| Variable | Défaut | Description |
+|----------|--------|-------------|
+| `DB_BACKEND` | `sqlite` | `sqlite`, `postgres` ou `mongodb` |
+| `DATABASE_URL` | — | Connexion PostgreSQL, obligatoire avec `postgres` |
+| `RUST_LOG` | `info` | Niveau de logs |
