@@ -49,6 +49,7 @@ Startup fails if the database does not answer. `connect` also applies the schema
 - Methods take and return the types in `model`, never rows or documents. `StorageError` hides the driver error for the same reason.
 - SQLite and PostgreSQL share one implementation, the macro in `db/sql.rs`. Only the regular expression operator and the `MIN`/`MAX` functions differ.
 - Writes on the query path are batched. Inserting one row per query would wear out an SD card.
+- SQLite spills large sorts to a temporary file in `DATA_DIR`. In memory, grouping a busy log by domain took over 700 MB.
 - SQL tables store times as milliseconds since 1970. MongoDB keeps the document shape and indexes of the Node backend, so both can read the same database.
 - `prune_query_logs` applies the log retention. On MongoDB it also keeps the TTL index of the Node backend in step, otherwise an old index would keep deleting logs after the retention is raised.
 - The domain filter is a case-insensitive regular expression on every backend, as in the Node backend.
@@ -130,7 +131,7 @@ Where the Node backend answers 500, the Rust one gives a proper status:
 
 ## Raspberry Pi 3B budget
 
-The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS, 100 Mbit/s Ethernet and an SD card. These are targets. RDNS-7 measures them on ARM, RDNS-8 on the Pi itself.
+The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS, 100 Mbit/s Ethernet and an SD card. These are targets. [benchmarks.md](benchmarks.md) has the measurements on another ARM machine, RDNS-8 covers the Pi itself.
 
 ### Memory: under 80 MB RSS
 
@@ -185,12 +186,6 @@ These follow from the targets:
 | Sessions | `jsonwebtoken` | Standard HS256 tokens |
 | Static files | `tower-http` | Types, ranges and path checks |
 | Local time of the schedule | `jiff` | Handles daylight saving time |
-
-Planned, to be confirmed by the ticket that adds them:
-
-| Need | Candidate | Ticket |
-|---|---|---|
-| Allocator | Default one, or `mimalloc` if fragmentation breaks the budget | RDNS-7 |
 
 ## Configuration
 

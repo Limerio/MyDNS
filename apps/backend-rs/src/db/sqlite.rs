@@ -22,9 +22,9 @@ pub struct SqliteStorage {
 
 impl SqliteStorage {
     pub async fn open(path: &Path) -> Result<Self, StorageError> {
-        if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir).map_err(StorageError::new)?;
-        }
+        let dir = path.parent().unwrap_or(Path::new("."));
+        std::fs::create_dir_all(dir).map_err(StorageError::new)?;
+        let temporary_files = dir.display().to_string().replace('\'', "''");
         let options = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
@@ -32,7 +32,8 @@ impl SqliteStorage {
             .synchronous(SqliteSynchronous::Normal)
             .busy_timeout(BUSY_TIMEOUT)
             .pragma("cache_size", CACHE_SIZE_KIB)
-            .pragma("temp_store", "MEMORY")
+            .pragma("temp_store", "FILE")
+            .pragma("temp_store_directory", format!("'{temporary_files}'"))
             .with_regexp();
         let pool = SqlitePoolOptions::new()
             .max_connections(MAX_CONNECTIONS)

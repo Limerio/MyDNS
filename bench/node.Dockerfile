@@ -5,7 +5,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY tsconfig.base.json ./
 COPY packages ./packages
-COPY apps ./apps
+COPY apps/backend ./apps/backend
+COPY apps/frontend ./apps/frontend
 
 RUN corepack enable \
     && pnpm install --frozen-lockfile \

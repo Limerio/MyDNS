@@ -18,6 +18,7 @@ use tokio::{io::AsyncWriteExt, sync::Mutex as AsyncMutex, task::spawn_blocking};
 use tracing::{info, warn};
 
 use crate::{
+    app::error_chain,
     db::{Storage, StorageError},
     filter::{Filter, IndexBuilder, ListParser},
     live::{LiveBus, LiveEvent},
@@ -46,6 +47,8 @@ pub enum SyncError {
 
 #[derive(Debug, thiserror::Error)]
 enum DownloadError {
+    #[error("no HTTP client: {0}")]
+    Client(String),
     #[error(transparent)]
     Http(#[from] reqwest::Error),
     #[error(transparent)]
@@ -67,7 +70,6 @@ pub struct Blocklists {
     filter: Arc<Filter>,
     live: Arc<LiveBus>,
     dir: PathBuf,
-    http: reqwest::Client,
     sync: AsyncMutex<()>,
     rebuild: AsyncMutex<()>,
     last_sync_at: Mutex<Option<Timestamp>>,
@@ -79,20 +81,14 @@ impl Blocklists {
         filter: Arc<Filter>,
         live: Arc<LiveBus>,
         data_dir: &Path,
-    ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+    ) -> io::Result<Self> {
         let dir = data_dir.join("blocklists");
         fs::create_dir_all(&dir)?;
-        let http = reqwest::Client::builder()
-            .user_agent(USER_AGENT)
-            .connect_timeout(CONNECT_TIMEOUT)
-            .read_timeout(READ_TIMEOUT)
-            .build()?;
         Ok(Self {
             storage,
             filter,
             live,
             dir,
-            http,
             sync: AsyncMutex::new(()),
             rebuild: AsyncMutex::new(()),
             last_sync_at: Mutex::new(None),
@@ -155,11 +151,20 @@ impl Blocklists {
             .sync
             .try_lock()
             .map_err(|_| SyncError::AlreadyRunning)?;
+        let http = reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .connect_timeout(CONNECT_TIMEOUT)
+            .read_timeout(READ_TIMEOUT)
+            .build();
         for source in self.storage.blocklist_sources().await? {
             if !selected(&source) {
                 continue;
             }
-            let patch = match self.download(&source).await {
+            let downloaded = match &http {
+                Ok(http) => self.download(http, &source).await,
+                Err(err) => Err(DownloadError::Client(error_chain(err))),
+            };
+            let patch = match downloaded {
                 Ok(entries) => {
                     info!(source = source.name, entries, "blocklist downloaded");
                     let now = Timestamp::now();
@@ -172,7 +177,11 @@ impl Blocklists {
                     }
                 }
                 Err(err) => {
-                    warn!(source = source.name, %err, "blocklist download failed");
+                    warn!(
+                        source = source.name,
+                        err = error_chain(&err),
+                        "blocklist download failed"
+                    );
                     BlocklistSourcePatch {
                         last_sync_status: Some(SyncStatus::Error),
                         ..BlocklistSourcePatch::default()
@@ -241,13 +250,12 @@ impl Blocklists {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
-    async fn download(&self, source: &BlocklistSource) -> Result<i64, DownloadError> {
-        let mut response = self
-            .http
-            .get(&source.url)
-            .send()
-            .await?
-            .error_for_status()?;
+    async fn download(
+        &self,
+        http: &reqwest::Client,
+        source: &BlocklistSource,
+    ) -> Result<i64, DownloadError> {
+        let mut response = http.get(&source.url).send().await?.error_for_status()?;
         let temporary = self.dir.join(format!("{}.tmp", source.id));
         let mut file = tokio::fs::File::create(&temporary).await?;
         let mut parser = ListParser::new(source.format);

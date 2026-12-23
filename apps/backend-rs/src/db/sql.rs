@@ -8,7 +8,7 @@ use sqlx::{
 
 use super::StorageError;
 
-pub const INSERT_CHUNK: usize = 1000;
+pub const INSERT_CHUNK: usize = 200;
 pub const PRUNE_CHUNK: i64 = 5000;
 
 pub fn migrator(init: &'static str) -> Migrator {

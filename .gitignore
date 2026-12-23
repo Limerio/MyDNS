@@ -9,3 +9,4 @@ data/
 target/
 # Written by pnpm install: linked crates and Rust toolchain
 .pnpm/
+bench/results/

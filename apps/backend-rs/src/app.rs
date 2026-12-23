@@ -28,6 +28,20 @@ const HTTP_SHUTDOWN: Duration = Duration::from_secs(5);
 
 pub type BoxError = Box<dyn Error + Send + Sync>;
 
+pub fn error_chain(err: &(dyn Error + 'static)) -> String {
+    let mut text = err.to_string();
+    let mut source = err.source();
+    while let Some(cause) = source {
+        let cause_text = cause.to_string();
+        if !text.contains(&cause_text) {
+            text.push_str(": ");
+            text.push_str(&cause_text);
+        }
+        source = cause.source();
+    }
+    text
+}
+
 pub struct App {
     pub dns_address: SocketAddr,
     pub http_address: SocketAddr,

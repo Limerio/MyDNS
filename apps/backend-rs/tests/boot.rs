@@ -110,6 +110,16 @@ async fn filters_dns_end_to_end_and_keeps_its_state_across_a_restart() {
 
     let health = http.get(format!("{url}/health")).send().await.unwrap();
     assert_eq!(health.status(), 200);
+    let healthcheck = |port: &str| {
+        Command::new(env!("CARGO_BIN_EXE_mydns"))
+            .arg("healthcheck")
+            .env("HTTP_PORT", port)
+            .status()
+            .unwrap()
+            .success()
+    };
+    assert!(healthcheck(url.rsplit(':').next().unwrap()));
+    assert!(!healthcheck("1"));
     let token = login(&url, &http).await;
     let send = async |method: &str, path: &str, body: Value| {
         let request = http

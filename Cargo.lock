@@ -1678,6 +1678,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mydns-load"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "ndk-context"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

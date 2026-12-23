@@ -9,8 +9,6 @@ data
 **/*.log
 .cursor
 agent-transcripts
-target
+**/target
 .pnpm
-# The image only ships the Node backend. Without Cargo.toml at the root, this
-# crate alone would make `pnpm install` look for cargo.
-apps/backend-rs
+bench/results

@@ -1,18 +1,50 @@
 use std::{
-    io::{self, IsTerminal},
+    env,
+    io::{self, BufRead, BufReader, IsTerminal, Write},
+    net::{Ipv4Addr, TcpStream},
     process::ExitCode,
+    time::Duration,
 };
 
 use mydns::{
-    app::{App, BoxError},
+    app::{App, BoxError, error_chain},
     config::Config,
 };
 use tokio::signal;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
+const HEALTH_TIMEOUT: Duration = Duration::from_secs(4);
+
+fn main() -> ExitCode {
+    if env::args().nth(1).as_deref() == Some("healthcheck") {
+        return match healthcheck() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                eprintln!("unhealthy: {err}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    serve()
+}
+
+fn healthcheck() -> Result<(), BoxError> {
+    let port = Config::from_env()?.http_port;
+    let mut stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port))?;
+    stream.set_read_timeout(Some(HEALTH_TIMEOUT))?;
+    stream.write_all(b"GET /health HTTP/1.0\r\nHost: localhost\r\n\r\n")?;
+    let mut status = String::new();
+    BufReader::new(stream).read_line(&mut status)?;
+    if status.contains(" 200 ") {
+        Ok(())
+    } else {
+        Err(status.trim().into())
+    }
+}
+
 #[tokio::main]
-async fn main() -> ExitCode {
+async fn serve() -> ExitCode {
     tracing_subscriber::fmt()
         .with_env_filter(
             EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
@@ -23,7 +55,7 @@ async fn main() -> ExitCode {
     match run().await {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
-            error!(%err, "fatal error");
+            error!(err = error_chain(&*err), "fatal error");
             ExitCode::FAILURE
         }
     }

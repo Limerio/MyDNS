@@ -13,6 +13,8 @@
     "build:shared": "pnpm --filter @mydns/shared run build",
     "start": "pnpm --filter @mydns/backend run start",
     "typecheck": "pnpm run build:shared && pnpm --filter @mydns/backend run typecheck && pnpm --filter @mydns/frontend run typecheck",
+    "build:pi": "./scripts/build-pi.sh",
+    "bench": "node bench/run.mjs",
     "rust:dev": "cargo run",
     "rust:build": "cargo build --release --locked",
     "rust:check": "cargo check --workspace --all-targets --locked",
