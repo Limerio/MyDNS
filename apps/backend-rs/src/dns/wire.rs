@@ -1,9 +1,15 @@
 use std::fmt::Write;
 
+use smallvec::SmallVec;
+
 use crate::model::BlockResponse;
 
 pub const HEADER_LEN: usize = 12;
 pub const MIN_UDP_SIZE: usize = 512;
+/// Holds nearly every query without a heap allocation. The allocator of musl
+/// has one global lock, which forwarded queries would otherwise queue for.
+pub type PacketBuf = SmallVec<[u8; 128]>;
+
 const MAX_NAME_LEN: usize = 255;
 const BLOCKED_TTL: u32 = 60;
 
@@ -170,11 +176,16 @@ impl<'a> Query<'a> {
     }
 
     pub fn is_answered_by(&self, response: &[u8]) -> bool {
-        response.len() >= self.question_end
-            && response[2] & FLAG_RESPONSE != 0
-            && u16_at(response, 4) == Some(1)
-            && same_question(self.question(), &response[HEADER_LEN..self.question_end])
+        is_answer_to(self.question(), response)
     }
+}
+
+pub fn is_answer_to(question: &[u8], response: &[u8]) -> bool {
+    response
+        .get(HEADER_LEN..HEADER_LEN + question.len())
+        .is_some_and(|answered| same_question(question, answered))
+        && response[2] & FLAG_RESPONSE != 0
+        && u16_at(response, 4) == Some(1)
 }
 
 fn same_question(a: &[u8], b: &[u8]) -> bool {
@@ -209,10 +220,12 @@ pub fn is_truncated(response: &[u8]) -> bool {
     response[2] & FLAG_TRUNCATED != 0
 }
 
+pub type TtlOffsets = SmallVec<[u16; 8]>;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Lifetime {
     pub ttl: u32,
-    pub ttl_offsets: Box<[u16]>,
+    pub ttl_offsets: TtlOffsets,
 }
 
 impl Lifetime {
@@ -222,7 +235,7 @@ impl Lifetime {
             return None;
         }
         let answers = usize::from(u16_at(response, 6)?);
-        let mut ttl_offsets = Vec::new();
+        let mut ttl_offsets = TtlOffsets::new();
         let mut answer_ttl = None;
         let mut negative_ttl = None;
         let question_end = question_name_end(response)? + 4;
@@ -241,7 +254,7 @@ impl Lifetime {
         }
         Some(Self {
             ttl: answer_ttl.or(negative_ttl).unwrap_or(0),
-            ttl_offsets: ttl_offsets.into(),
+            ttl_offsets,
         })
     }
 }

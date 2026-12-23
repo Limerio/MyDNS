@@ -8,9 +8,10 @@ use std::{
 };
 
 use lru::LruCache;
+use smallvec::SmallVec;
 use tokio::time::{Duration, Instant};
 
-use super::wire::{self, CacheKey, Lifetime, Query};
+use super::wire::{self, CacheKey, Lifetime, Query, TtlOffsets};
 use crate::model::Settings;
 
 const SHARDS: usize = 16;
@@ -26,12 +27,12 @@ struct Entry {
     hits: u8,
     refreshing: bool,
     response: Box<[u8]>,
-    ttl_offsets: Box<[u16]>,
+    ttl_offsets: TtlOffsets,
     stored: Instant,
     expires: Instant,
 }
 
-type Shard = Mutex<LruCache<Box<[u8]>, Entry>>;
+type Shard = Mutex<LruCache<SmallVec<[u8; 48]>, Entry>>;
 
 pub struct Cache {
     shards: [Shard; SHARDS],

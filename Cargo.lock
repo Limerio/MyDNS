@@ -1907,6 +1907,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "smallvec",
  "socket2",
  "sqlx",
  "tempfile",

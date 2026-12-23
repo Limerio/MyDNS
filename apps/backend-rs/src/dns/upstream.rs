@@ -2,10 +2,12 @@ use std::{
     collections::HashMap,
     io,
     net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr},
+    pin::pin,
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
-use futures_util::{StreamExt, stream::FuturesUnordered};
+use futures_util::{StreamExt, future::Either, stream::FuturesUnordered};
+use smallvec::SmallVec;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpStream, UdpSocket},
@@ -15,7 +17,7 @@ use tokio::{
 };
 use tracing::warn;
 
-use super::wire::{self, Query};
+use super::wire::{self, PacketBuf, Query};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
 /// How long an upstream has to answer before the next one is asked too. Most
@@ -43,7 +45,7 @@ pub struct Resolved {
     pub upstream: Arc<str>,
 }
 
-type Followers = Mutex<HashMap<Vec<u8>, Vec<oneshot::Sender<Resolved>>>>;
+type Followers = Mutex<HashMap<PacketBuf, Vec<oneshot::Sender<Resolved>>>>;
 
 struct Flight<'a> {
     followers: &'a Followers,
@@ -100,7 +102,7 @@ impl Resolver {
                 waiters.push(tx);
                 Some(rx)
             } else {
-                flights.insert(key.to_vec(), Vec::new());
+                flights.insert(key.into(), Vec::new());
                 None
             }
         };
@@ -127,8 +129,8 @@ impl Resolver {
     /// Asks the upstreams in order and returns the first answer. The next one is
     /// asked when one fails or uses up its head start, and the earlier ones can
     /// still answer.
-    async fn exchange(&self, query: &Query<'_>) -> Option<Resolved> {
-        let (mut order, failing): (Vec<_>, Vec<_>) = self
+    async fn exchange<'a>(&'a self, query: &Query<'_>) -> Option<Resolved> {
+        let (mut order, failing): (SmallVec<[_; 4]>, SmallVec<[_; 4]>) = self
             .upstreams
             .iter()
             .partition(|upstream| lock(&upstream.health).is_usable());
@@ -137,15 +139,33 @@ impl Resolver {
             order.push(only);
         }
         let mut next = order.into_iter();
+        let ask = |upstream: &'a Upstream| async move {
+            let result = timeout(TIMEOUT, upstream.exchange(query)).await;
+            (upstream, result)
+        };
+        let first = next.next()?;
+        let mut first_attempt = pin!(ask(first));
+        let early = tokio::select! {
+            (_, result) = &mut first_attempt => Some(result),
+            () = sleep(HEAD_START) => None,
+        };
+        // Nearly every query ends here, without allocating for more attempts.
+        if let Some(Ok(Ok(response))) = early {
+            lock(&first.health).record(true);
+            return Some(first.resolved(response));
+        }
         let mut unanswered: Vec<&Upstream> = Vec::new();
         let mut attempts = FuturesUnordered::new();
+        if early.is_some() {
+            lock(&first.health).record(false);
+        } else {
+            unanswered.push(first);
+            attempts.push(Either::Left(first_attempt));
+        }
         loop {
             if let Some(upstream) = next.next() {
                 unanswered.push(upstream);
-                attempts.push(async move {
-                    let result = timeout(TIMEOUT, upstream.exchange(query)).await;
-                    (upstream, result)
-                });
+                attempts.push(Either::Right(ask(upstream)));
             } else if attempts.is_empty() {
                 return None;
             }
@@ -164,10 +184,7 @@ impl Resolver {
                         lock(&beaten.health).record(false);
                     }
                     lock(&upstream.health).record(true);
-                    return Some(Resolved {
-                        response,
-                        upstream: upstream.name.clone(),
-                    });
+                    return Some(upstream.resolved(response));
                 }
                 () = sleep(HEAD_START), if next.len() > 0 => {}
             }
@@ -217,6 +234,13 @@ struct Upstream {
 }
 
 impl Upstream {
+    fn resolved(&self, response: Vec<u8>) -> Resolved {
+        Resolved {
+            response,
+            upstream: self.name.clone(),
+        }
+    }
+
     async fn exchange(&self, query: &Query<'_>) -> io::Result<Vec<u8>> {
         let slot = &self.slots[usize::from(rand::random::<u8>()) % SOCKETS_PER_UPSTREAM];
         let channel = self.channel(slot).await?;
@@ -265,7 +289,7 @@ impl Drop for DiscardUnlessAnswered<'_> {
 
 struct Waiter {
     ticket: u64,
-    query: Box<[u8]>,
+    question: SmallVec<[u8; 64]>,
     reply: oneshot::Sender<Vec<u8>>,
 }
 
@@ -281,7 +305,7 @@ struct Pending(Mutex<Waiters>);
 impl Pending {
     fn register(
         &self,
-        packet: &mut [u8],
+        question: &[u8],
         reply: oneshot::Sender<Vec<u8>>,
     ) -> io::Result<Registration<'_>> {
         let mut waiters = lock(&self.0);
@@ -294,12 +318,11 @@ impl Pending {
                 break id;
             }
         };
-        packet[..2].copy_from_slice(&id.to_be_bytes());
         let ticket = waiters.next_ticket;
         waiters.next_ticket += 1;
         let waiter = Waiter {
             ticket,
-            query: (&*packet).into(),
+            question: question.into(),
             reply,
         };
         waiters.by_id.insert(id, waiter);
@@ -315,9 +338,10 @@ impl Pending {
             return;
         };
         let mut waiters = lock(&self.0);
-        let expected = waiters.by_id.get(&id).is_some_and(|waiter| {
-            Query::parse(&waiter.query).is_ok_and(|query| query.is_answered_by(response))
-        });
+        let expected = waiters
+            .by_id
+            .get(&id)
+            .is_some_and(|waiter| wire::is_answer_to(&waiter.question, response));
         if expected && let Some(waiter) = waiters.by_id.remove(&id) {
             let _ = waiter.reply.send(response.to_vec());
         }
@@ -370,8 +394,9 @@ impl Channel {
 
     async fn exchange(&self, query: &Query<'_>) -> io::Result<Vec<u8>> {
         let (reply, response) = oneshot::channel();
-        let mut packet = query.packet().to_vec();
-        let registration = self.pending.register(&mut packet, reply)?;
+        let registration = self.pending.register(query.question(), reply)?;
+        let mut packet = PacketBuf::from_slice(query.packet());
+        packet[..2].copy_from_slice(&registration.id.to_be_bytes());
         self.socket.send(&packet).await?;
         let mut response = response
             .await
@@ -450,14 +475,15 @@ mod tests {
         let pending = Pending::default();
         let mut packet = QUERY;
         let (reply, mut first_answer) = oneshot::channel();
-        let first = pending.register(&mut packet, reply).unwrap();
+        let first = pending.register(&QUERY[wire::HEADER_LEN..], reply).unwrap();
+        packet[..2].copy_from_slice(&first.id.to_be_bytes());
         packet[2] |= 0x80;
         pending.answer(&packet);
         assert!(first_answer.try_recv().is_ok());
 
         let (second, mut second_answer) = loop {
             let (reply, answer) = oneshot::channel();
-            let second = pending.register(&mut QUERY.clone(), reply).unwrap();
+            let second = pending.register(&QUERY[wire::HEADER_LEN..], reply).unwrap();
             if second.id == first.id {
                 break (second, answer);
             }

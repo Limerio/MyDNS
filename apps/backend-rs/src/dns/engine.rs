@@ -15,7 +15,7 @@ use tokio::{
 use super::{
     cache::{Cache, Lookup},
     upstream::Resolver,
-    wire::{self, Invalid, Query},
+    wire::{self, Invalid, PacketBuf, Query},
 };
 use crate::{
     limiter::RateLimiter,
@@ -68,6 +68,10 @@ pub enum Transport {
     Tcp,
 }
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "a box would cost every forwarded query an allocation"
+)]
 pub enum Answer {
     Ready,
     Silence,
@@ -75,7 +79,7 @@ pub enum Answer {
 }
 
 pub struct Forward {
-    packet: Vec<u8>,
+    packet: PacketBuf,
     domain: String,
     client: IpAddr,
     transport: Transport,
@@ -189,7 +193,7 @@ impl Engine {
             return Answer::Ready;
         };
         Answer::Forward(Forward {
-            packet: packet.to_vec(),
+            packet: packet.into(),
             domain,
             client,
             transport,
