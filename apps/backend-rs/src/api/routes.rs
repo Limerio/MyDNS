@@ -17,15 +17,16 @@ use super::{
         ApiResult, BlocklistInfo, CacheInfo, Created, Csv, DONE, Deleted, DnsInfo, Done,
         MemoryUsage, QueryLogPage, Session, StatsOverview, SystemInfo, TopClient,
     },
+    validate::FieldErrors,
 };
 use crate::{
     blocklists::{BlocklistStatus, SyncError},
-    filter::RuleSet,
+    filter::{RuleSet, compile_regex},
     live::LiveEvent,
     model::{
         BlocklistSource, BlocklistSourcePatch, Device, DevicePatch, DomainCount, LogFilter,
-        NewBlocklistSource, NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings,
-        SettingsPatch, StatsPeriod, TimelinePoint, Timestamp, User,
+        NewBlocklistSource, NewRule, PatternType, QueryAction, QueryLog, Rule, RulePatch, RuleType,
+        Settings, SettingsPatch, StatsPeriod, TimelinePoint, Timestamp, User,
     },
     password,
 };
@@ -367,11 +368,22 @@ async fn reload_rules(state: &ApiState) -> Result<(), ApiError> {
     Ok(())
 }
 
+fn check_pattern(pattern: &str, pattern_type: PatternType) -> Result<(), ApiError> {
+    if pattern_type == PatternType::Regex && compile_regex(pattern).is_err() {
+        return Err(ApiError::Invalid(FieldErrors::of(
+            "pattern",
+            "Invalid regex",
+        )));
+    }
+    Ok(())
+}
+
 pub async fn create_rule(
     _: CurrentUser,
     State(state): State<ApiState>,
     Body(rule): Body<NewRule>,
 ) -> Result<Created<Rule>, ApiError> {
+    check_pattern(&rule.pattern, rule.pattern_type)?;
     let rule = state.storage.create_rule(rule).await?;
     reload_rules(&state).await?;
     Ok(Created(rule))
@@ -383,6 +395,13 @@ pub async fn update_rule(
     Path(ById { id }): Path<ById>,
     Body(patch): Body<RulePatch>,
 ) -> ApiResult<Rule> {
+    if patch.pattern.is_some() || patch.pattern_type.is_some() {
+        let rules = state.storage.rules(None).await?;
+        if let Some(current) = rules.iter().find(|rule| rule.id == id) {
+            let pattern = patch.pattern.as_ref().unwrap_or(&current.pattern);
+            check_pattern(pattern, patch.pattern_type.unwrap_or(current.pattern_type))?;
+        }
+    }
     let rule = state.storage.update_rule(&id, patch).await?;
     let rule = rule.ok_or(ApiError::NotFound("Règle introuvable"))?;
     reload_rules(&state).await?;

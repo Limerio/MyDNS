@@ -8,6 +8,20 @@ use crate::model::{PatternType, Rule, RuleType};
 
 const REGEX_SIZE_LIMIT: usize = 1 << 20;
 
+/// Compiles the pattern of a regex rule, which can be written between slashes.
+pub fn compile_regex(pattern: &str) -> Result<Regex, regex::Error> {
+    let bare = pattern
+        .strip_prefix('/')
+        .and_then(|rest| rest.strip_suffix('/'))
+        // An empty regex would match every domain.
+        .filter(|bare| !bare.is_empty())
+        .unwrap_or(pattern);
+    RegexBuilder::new(bare)
+        .case_insensitive(true)
+        .size_limit(REGEX_SIZE_LIMIT)
+        .build()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Verdict {
     priority: i64,
@@ -45,19 +59,13 @@ impl RuleSet {
                     let entry = set.domains.entry(suffix.into()).or_default();
                     entry.wildcard = entry.wildcard.max(verdict);
                 }
-                PatternType::Regex => {
-                    let regex = RegexBuilder::new(&rule.pattern)
-                        .case_insensitive(true)
-                        .size_limit(REGEX_SIZE_LIMIT)
-                        .build();
-                    match (verdict, regex) {
-                        (Some(verdict), Ok(regex)) => set.regexes.push((verdict, regex)),
-                        (_, Err(err)) => {
-                            warn!(pattern = rule.pattern, %err, "rule ignored: invalid regex");
-                        }
-                        (None, Ok(_)) => {}
+                PatternType::Regex => match (verdict, compile_regex(&rule.pattern)) {
+                    (Some(verdict), Ok(regex)) => set.regexes.push((verdict, regex)),
+                    (_, Err(err)) => {
+                        warn!(pattern = rule.pattern, %err, "rule ignored: invalid regex");
                     }
-                }
+                    (None, Ok(_)) => {}
+                },
             }
         }
         set.regexes

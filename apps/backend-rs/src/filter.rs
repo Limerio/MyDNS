@@ -14,7 +14,7 @@ use arc_swap::ArcSwap;
 
 pub use index::{DomainIndex, IndexBuilder};
 pub use parser::ListParser;
-pub use rules::RuleSet;
+pub use rules::{RuleSet, compile_regex};
 
 const BLOCKLIST: &str = "blocklist";
 const CUSTOM_RULE: &str = "custom_rule";

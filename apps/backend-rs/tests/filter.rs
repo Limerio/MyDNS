@@ -212,6 +212,19 @@ fn regexes_ignore_case_and_disabled_rules_are_skipped() {
 }
 
 #[test]
+fn a_regex_can_be_written_between_slashes() {
+    let blocks = |pattern: &str, domain: &str| {
+        let regex = rule(RuleType::Deny, PatternType::Regex, pattern, 0);
+        RuleSet::new(&[regex]).blocks(domain)
+    };
+    assert_eq!(blocks(r"/^ads\./", "ads.example"), Some(true));
+    assert_eq!(blocks(r"/^ads\./", "x.ads.example"), None);
+    for pattern in ["/", "//"] {
+        assert_eq!(blocks(pattern, "ads.example"), None, "{pattern}");
+    }
+}
+
+#[test]
 fn allow_wins_at_equal_priority_and_higher_priority_wins_otherwise() {
     use PatternType::{Exact, Regex, Wildcard};
     use RuleType::{Allow, Deny};

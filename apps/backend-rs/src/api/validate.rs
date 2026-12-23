@@ -11,6 +11,15 @@ pub struct FieldErrors {
     field_errors: BTreeMap<&'static str, Vec<String>>,
 }
 
+impl FieldErrors {
+    pub fn of(name: &'static str, message: &str) -> Self {
+        Self {
+            field_errors: BTreeMap::from([(name, vec![message.into()])]),
+            ..Self::default()
+        }
+    }
+}
+
 pub struct Fields<'a> {
     object: &'a Map<String, Value>,
     errors: FieldErrors,

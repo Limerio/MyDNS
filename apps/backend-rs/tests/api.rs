@@ -190,6 +190,37 @@ async fn rules_apply_to_dns_as_soon_as_they_change() {
 }
 
 #[tokio::test]
+async fn invalid_regex_rules_are_refused() {
+    let app = TestApp::start().await;
+    let rules = "/api/v1/rules";
+    let rule = |pattern: &str, pattern_type: &str| json!({ "type": "deny", "pattern": pattern, "patternType": pattern_type });
+    let refused = |reply: support::app::Reply| {
+        assert_eq!(reply.status, 400, "{}", reply.text);
+        assert_eq!(
+            reply.json()["error"]["fieldErrors"],
+            json!({ "pattern": ["Invalid regex"] })
+        );
+    };
+    refused(app.post(rules, rule("(unclosed", "regex")).await);
+    refused(app.post(rules, rule("/(unclosed/", "regex")).await);
+    assert_eq!(app.get(rules).await.json(), json!([]));
+
+    let exact = app.post(rules, rule("(unclosed", "exact")).await.json();
+    let exact = format!("{rules}/{}", exact["_id"].as_str().unwrap());
+    refused(app.patch(&exact, json!({ "patternType": "regex" })).await);
+    let regex = app.post(rules, rule(r"/^ads\./", "regex")).await.json();
+    let regex = format!("{rules}/{}", regex["_id"].as_str().unwrap());
+    refused(app.patch(&regex, json!({ "pattern": "(unclosed" })).await);
+
+    let fixed = json!({ "pattern": "closed", "patternType": "regex" });
+    assert_eq!(app.patch(&exact, fixed).await.status, 200);
+    assert_eq!(
+        app.patch(&regex, json!({ "enabled": false })).await.status,
+        200
+    );
+}
+
+#[tokio::test]
 async fn invalid_bodies_report_errors_like_zod() {
     let app = TestApp::start().await;
     let fields = async |method: &str, path: &str, body: Value| {
