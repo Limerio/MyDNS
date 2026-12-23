@@ -84,7 +84,7 @@ It differs from the Node backend where that one gives wrong answers:
 
 An upstream is an IP address, with an optional port: `1.1.1.1`, `1.1.1.1:5353` or `[2606:4700:4700::1111]:53`. Host names are ignored with a warning. If every upstream fails the answer is `REFUSED`, as in the Node backend.
 
-Upstreams are asked in order, with a timeout of 3 seconds each. After 3 failures in a row an upstream is asked last, so a dead one does not add 3 seconds to every query. Every 30 seconds one query tries it first again, and an answer restores its place.
+Upstreams are asked in order. One that has not answered after 300 ms keeps its chance, but the next one is asked too and the first answer wins, so a lost packet costs 300 ms and not the full timeout of 3 seconds. A single upstream is asked a second time instead. An upstream that fails, or that a later one beats, 3 times in a row is asked last, so a dead or slow one does not delay every query. Every 30 seconds one query tries it first again, and an answer restores its place.
 
 ## Filtering
 

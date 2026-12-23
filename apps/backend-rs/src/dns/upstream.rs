@@ -5,18 +5,22 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, PoisonError},
 };
 
+use futures_util::{StreamExt, stream::FuturesUnordered};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpStream, UdpSocket},
     sync::oneshot,
     task::AbortHandle,
-    time::{Duration, Instant, timeout},
+    time::{Duration, Instant, sleep, timeout},
 };
 use tracing::warn;
 
 use super::wire::{self, Query};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
+/// How long an upstream has to answer before the next one is asked too. Most
+/// answers take well under this, so it rarely costs a second query.
+const HEAD_START: Duration = Duration::from_millis(300);
 /// More than one, so that a single lost packet does not move queries to an
 /// upstream that may answer differently.
 const FAILURES_BEFORE_SKIP: u32 = 3;
@@ -62,22 +66,54 @@ impl Resolver {
         Self { upstreams }
     }
 
+    /// Asks the upstreams in order and returns the first answer. The next one is
+    /// asked when one fails or uses up its head start, and the earlier ones can
+    /// still answer.
     pub async fn resolve(&self, query: &Query<'_>) -> Option<Resolved> {
-        let (usable, failing): (Vec<_>, Vec<_>) = self
+        let (mut order, failing): (Vec<_>, Vec<_>) = self
             .upstreams
             .iter()
             .partition(|upstream| lock(&upstream.health).is_usable());
-        for upstream in usable.into_iter().chain(failing) {
-            let result = timeout(TIMEOUT, upstream.exchange(query)).await;
-            lock(&upstream.health).record(matches!(result, Ok(Ok(_))));
-            if let Ok(Ok(response)) = result {
-                return Some(Resolved {
-                    response,
-                    upstream: upstream.name.clone(),
+        order.extend(failing);
+        if let [only] = order[..] {
+            order.push(only);
+        }
+        let mut next = order.into_iter();
+        let mut unanswered: Vec<&Upstream> = Vec::new();
+        let mut attempts = FuturesUnordered::new();
+        loop {
+            if let Some(upstream) = next.next() {
+                unanswered.push(upstream);
+                attempts.push(async move {
+                    let result = timeout(TIMEOUT, upstream.exchange(query)).await;
+                    (upstream, result)
                 });
+            } else if attempts.is_empty() {
+                return None;
+            }
+            tokio::select! {
+                Some((upstream, result)) = attempts.next() => {
+                    if let Some(at) = unanswered.iter().position(|other| std::ptr::eq(*other, upstream)) {
+                        unanswered.swap_remove(at);
+                    }
+                    let Ok(Ok(response)) = result else {
+                        lock(&upstream.health).record(false);
+                        continue;
+                    };
+                    // Beaten despite their head start. Without this a dead
+                    // upstream would never be skipped.
+                    for beaten in unanswered {
+                        lock(&beaten.health).record(false);
+                    }
+                    lock(&upstream.health).record(true);
+                    return Some(Resolved {
+                        response,
+                        upstream: upstream.name.clone(),
+                    });
+                }
+                () = sleep(HEAD_START), if next.len() > 0 => {}
             }
         }
-        None
     }
 }
 

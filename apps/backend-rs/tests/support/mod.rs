@@ -4,6 +4,7 @@ pub mod app;
 
 use std::{
     collections::HashSet,
+    io::ErrorKind,
     net::SocketAddr,
     str::FromStr,
     sync::{Arc, Mutex},
@@ -14,6 +15,7 @@ use hickory_proto::{
     op::{Message, OpCode, Query},
     rr::{Name, RData, Record, RecordType, rdata::A},
 };
+use mydns::dns::Server;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream, UdpSocket},
@@ -64,6 +66,16 @@ pub fn addresses(response: &Message) -> Vec<String> {
         .collect()
 }
 
+/// The free TCP port that the system picks can be taken for UDP.
+pub async fn bind_server() -> Server {
+    loop {
+        match Server::bind("127.0.0.1:0".parse().unwrap()).await {
+            Err(err) if err.kind() == ErrorKind::AddrInUse => {}
+            server => return server.unwrap(),
+        }
+    }
+}
+
 #[derive(Default)]
 struct Seen {
     queries: Vec<Message>,
@@ -80,9 +92,13 @@ impl FakeUpstream {
     pub async fn start(
         handler: impl Fn(&Message, bool) -> Option<Message> + Send + Sync + 'static,
     ) -> Self {
-        let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let (tcp, udp) = loop {
+            let tcp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            if let Ok(udp) = UdpSocket::bind(tcp.local_addr().unwrap()).await {
+                break (tcp, udp);
+            }
+        };
         let address = tcp.local_addr().unwrap();
-        let udp = UdpSocket::bind(address).await.unwrap();
         let seen = Arc::new(Mutex::new(Seen::default()));
         let handler = Arc::new(handler);
         let mut tasks = JoinSet::new();

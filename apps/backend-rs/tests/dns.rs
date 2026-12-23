@@ -1,11 +1,19 @@
-use std::{collections::HashSet, net::SocketAddr, sync::Arc, time::Duration};
+use std::{
+    collections::HashSet,
+    net::SocketAddr,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering::Relaxed},
+    },
+    time::Duration,
+};
 
 use hickory_proto::{
     op::{Edns, Message, ResponseCode},
     rr::RecordType,
 };
 use mydns::{
-    dns::{Engine, QueryEvent, Server, parse_address},
+    dns::{Engine, QueryEvent, parse_address},
     model::{BlockResponse, QueryAction, Settings, Timestamp},
 };
 use tokio::{
@@ -40,7 +48,7 @@ async fn serve(settings: Settings) -> TestServer {
     let (sender, events) = mpsc::channel(1024);
     let blocked = |domain: &str| domain.starts_with("ads.").then_some("blocklist");
     let engine = Arc::new(Engine::new(settings, Box::new(blocked), sender));
-    let server = Server::bind("127.0.0.1:0".parse().unwrap()).await.unwrap();
+    let server = support::bind_server().await;
     let address = server.address();
     let mut task = JoinSet::new();
     task.spawn(server.run(engine.clone(), std::future::pending()));
@@ -163,8 +171,11 @@ async fn concurrent_queries_get_their_own_answers_over_reused_sockets() {
     while let Some(result) = clients.join_next().await {
         result.unwrap();
     }
-    assert_eq!(upstream.queries(), 500);
-    assert!(upstream.source_ports() <= 4, "{}", upstream.source_ports());
+    // A busy machine can take longer than the head start. The query is then
+    // sent again, and the socket that was too slow is replaced.
+    let resent = upstream.queries() - 500;
+    let ports = upstream.source_ports();
+    assert!(ports <= 4 + resent, "{ports} ports, {resent} resent");
     let ids: HashSet<_> = upstream.ids().into_iter().collect();
     assert!(ids.len() > 400, "{}", ids.len());
 }
@@ -184,12 +195,54 @@ async fn fails_over_when_an_upstream_is_silent_or_closed() {
     let response = ask_udp(server.address, &query("example.com", RecordType::A)).await;
     let elapsed = started.elapsed();
     assert_eq!(addresses(&response), ["192.0.2.1"]);
-    assert!(elapsed >= Duration::from_secs(3), "{elapsed:?}");
-    assert!(elapsed < Duration::from_secs(5), "{elapsed:?}");
+    assert!(elapsed < Duration::from_secs(1), "{elapsed:?}");
     assert_eq!(silent.queries(), 1);
     let event = server.events.recv().await.unwrap();
     let name = working.address.to_string();
     assert_eq!(event.upstream.as_deref(), Some(name.as_str()));
+}
+
+#[tokio::test]
+async fn a_lost_packet_does_not_stall_the_only_upstream() {
+    let lost = AtomicBool::new(false);
+    let upstream = FakeUpstream::start(move |request, _| {
+        lost.swap(true, Relaxed)
+            .then(|| reply_with(request, 300, &[ANSWER]))
+    })
+    .await;
+    let server = serve(settings(&[&upstream])).await;
+
+    let started = Instant::now();
+    let response = ask_udp(server.address, &query("example.com", RecordType::A)).await;
+    let elapsed = started.elapsed();
+    assert_eq!(addresses(&response), ["192.0.2.1"]);
+    assert!(elapsed < Duration::from_secs(1), "{elapsed:?}");
+    assert_eq!(upstream.queries(), 2);
+}
+
+#[tokio::test]
+async fn a_slow_upstream_can_still_answer_after_the_next_one_is_asked() {
+    let slow = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let slow_address = slow.local_addr().unwrap();
+    let silent = FakeUpstream::silent().await;
+    let mut config = settings(&[&silent]);
+    config.upstreams.insert(0, slow_address.to_string());
+    let server = serve(config).await;
+    tokio::spawn(async move {
+        let mut buffer = [0; 4096];
+        let (len, peer) = slow.recv_from(&mut buffer).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        let request = Message::from_vec(&buffer[..len]).unwrap();
+        let response = reply_with(&request, 300, &[ANSWER]).to_vec().unwrap();
+        slow.send_to(&response, peer).await.unwrap();
+    });
+
+    let started = Instant::now();
+    let response = ask_udp(server.address, &query("example.com", RecordType::A)).await;
+    let elapsed = started.elapsed();
+    assert_eq!(addresses(&response), ["192.0.2.1"]);
+    assert!(elapsed < Duration::from_secs(2), "{elapsed:?}");
+    assert_eq!(silent.queries(), 1);
 }
 
 #[tokio::test]
@@ -419,7 +472,7 @@ async fn a_full_event_queue_does_not_delay_answers() {
     let (sender, _events) = mpsc::channel(1);
     let engine = Engine::new(settings(&[&upstream]), Box::new(|_| Some("rule")), sender);
     let engine = Arc::new(engine);
-    let server = Server::bind("127.0.0.1:0".parse().unwrap()).await.unwrap();
+    let server = support::bind_server().await;
     let address = server.address();
     tokio::spawn(server.run(engine.clone(), std::future::pending()));
 

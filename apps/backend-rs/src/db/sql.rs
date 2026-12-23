@@ -634,12 +634,20 @@ macro_rules! impl_sql_storage {
                 }
 
                 async fn sync_devices_from_logs(&self) -> Result<u64> {
+                    // Two passes that each read only an index. A single one looks up
+                    // every row in the table for its action. The `|| ''` keeps
+                    // SQLite from choosing an index that needs the table again.
                     let rows = self
                         .rows(
-                            "SELECT client_ip, COUNT(*) AS queries, \
-                             COUNT(*) FILTER (WHERE action = 'blocked') AS blocked, \
+                            "SELECT seen.client_ip, queries, first_seen, last_seen, \
+                             COALESCE(blocked, 0) AS blocked \
+                             FROM (SELECT client_ip, COUNT(*) AS queries, \
                              MIN(time) AS first_seen, MAX(time) AS last_seen \
-                             FROM query_logs GROUP BY client_ip",
+                             FROM query_logs GROUP BY client_ip) AS seen \
+                             LEFT JOIN (SELECT MIN(client_ip) AS client_ip, COUNT(*) AS blocked \
+                             FROM query_logs WHERE action || '' = 'blocked' \
+                             GROUP BY client_ip || '') AS refused \
+                             ON refused.client_ip = seen.client_ip",
                         )
                         .await?;
                     let mut transaction = self.pool.begin().await.map_err(StorageError::new)?;
