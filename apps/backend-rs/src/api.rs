@@ -124,7 +124,9 @@ pub fn router(services: Services) -> Router {
         live_clients: Arc::new(Semaphore::new(MAX_LIVE_CLIENTS)),
     };
     let index = ServeFile::new(services.frontend_dir.join("index.html"));
-    let frontend = ServeDir::new(services.frontend_dir).fallback(index);
+    let frontend = ServeDir::new(services.frontend_dir)
+        .precompressed_gzip()
+        .fallback(index);
     // Browsers only accept brotli over HTTPS, and MyDNS is mostly opened over plain HTTP.
     // Font files are compressed already.
     let gzip = CompressionLayer::new()

@@ -16,7 +16,15 @@ use crate::model::Settings;
 const SHARDS: usize = 16;
 const MAX_RESPONSE_LEN: usize = 4096;
 
+pub enum Lookup {
+    Miss,
+    Hit,
+    Refresh(Instant),
+}
+
 struct Entry {
+    hits: u8,
+    refreshing: bool,
     response: Box<[u8]>,
     ttl_offsets: Box<[u16]>,
     stored: Instant,
@@ -59,34 +67,48 @@ impl Cache {
         }
     }
 
-    pub fn get(&self, key: &CacheKey, query: &Query, out: &mut Vec<u8>) -> bool {
+    pub fn get(&self, key: &CacheKey, query: &Query, out: &mut Vec<u8>) -> Lookup {
         let found = self.read(key.as_bytes(), out);
-        if found {
+        let counter = if matches!(found, Lookup::Miss) {
+            &self.misses
+        } else {
             query.adopt(out);
-        }
-        let counter = if found { &self.hits } else { &self.misses };
+            &self.hits
+        };
         counter.fetch_add(1, Relaxed);
         found
     }
 
-    fn read(&self, key: &[u8], out: &mut Vec<u8>) -> bool {
+    fn read(&self, key: &[u8], out: &mut Vec<u8>) -> Lookup {
         let now = Instant::now();
         let mut shard = lock(self.shard(key));
-        let Some(entry) = shard.get(key) else {
-            return false;
+        let Some(entry) = shard.get_mut(key) else {
+            return Lookup::Miss;
         };
         if now >= entry.expires {
             shard.pop(key);
-            return false;
+            return Lookup::Miss;
         }
         out.clear();
         out.extend_from_slice(&entry.response);
         let elapsed = (now - entry.stored).as_secs();
         wire::age_ttls(out, &entry.ttl_offsets, elapsed as u32);
-        true
+        entry.hits = entry.hits.saturating_add(1);
+        let window = ((entry.expires - entry.stored) / 5).min(Duration::from_secs(12));
+        if !entry.refreshing && entry.hits >= 2 && entry.expires - now <= window {
+            entry.refreshing = true;
+            return Lookup::Refresh(entry.stored);
+        }
+        Lookup::Hit
     }
 
-    pub fn insert(&self, key: &CacheKey, response: &[u8], settings: &Settings) {
+    pub fn insert(
+        &self,
+        key: &CacheKey,
+        response: &[u8],
+        settings: &Settings,
+        refresh: Option<Instant>,
+    ) {
         if response.len() > MAX_RESPONSE_LEN {
             return;
         }
@@ -101,13 +123,22 @@ impl Cache {
         };
         let now = Instant::now();
         let entry = Entry {
+            hits: 0,
+            refreshing: false,
             response: response.into(),
             ttl_offsets: lifetime.ttl_offsets,
             stored: now,
             expires: now + Duration::from_secs(ttl.min(u32::MAX.into())),
         };
         let key = key.as_bytes();
-        lock(self.shard(key)).put(key.into(), entry);
+        let mut shard = lock(self.shard(key));
+        // A refresh must never resurrect a flushed or evicted entry.
+        if let Some(stored) = refresh
+            && shard.peek(key).is_none_or(|old| old.stored != stored)
+        {
+            return;
+        }
+        shard.put(key.into(), entry);
     }
 
     pub fn flush(&self) {
@@ -131,4 +162,43 @@ impl Cache {
 
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Timestamp;
+
+    #[tokio::test(start_paused = true)]
+    async fn failed_refresh_does_not_extend_expiry_or_restore_flushed_data() {
+        let settings = Settings::defaults(Timestamp::now());
+        let cache = Cache::new(&settings);
+        let query = Query::parse(b"\0\x01\x01\0\0\x01\0\0\0\0\0\0\x03hot\x07example\0\0\x01\0\x01")
+            .unwrap();
+        let key = query.cache_key();
+        let mut answer = Vec::new();
+        query.write_blocked(settings.block_response, &mut answer);
+        let mut out = Vec::new();
+        for flush in [false, true] {
+            cache.insert(&key, &answer, &settings, None);
+            assert!(matches!(cache.get(&key, &query, &mut out), Lookup::Hit));
+            tokio::time::advance(Duration::from_secs(47)).await;
+            assert!(matches!(cache.get(&key, &query, &mut out), Lookup::Hit));
+            tokio::time::advance(Duration::from_secs(1)).await;
+            let Lookup::Refresh(stored) = cache.get(&key, &query, &mut out) else {
+                panic!("expected refresh");
+            };
+            assert!(matches!(cache.get(&key, &query, &mut out), Lookup::Hit));
+            if flush {
+                cache.flush();
+                cache.insert(&key, &answer, &settings, Some(stored));
+            } else {
+                let mut refused = Vec::new();
+                query.write_refused(&mut refused);
+                cache.insert(&key, &refused, &settings, Some(stored));
+                tokio::time::advance(Duration::from_secs(12)).await;
+            }
+            assert!(matches!(cache.get(&key, &query, &mut out), Lookup::Miss));
+        }
+    }
 }

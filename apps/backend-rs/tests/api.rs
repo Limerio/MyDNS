@@ -565,6 +565,19 @@ async fn text_is_gzipped_for_clients_that_accept_it() {
         assert_eq!(&plain.text().await.unwrap(), expected);
     }
 
+    let mut compressed =
+        flate2::read::GzEncoder::new(script.as_bytes(), flate2::Compression::best());
+    let mut bytes = Vec::new();
+    compressed.read_to_end(&mut bytes).unwrap();
+    std::fs::write(assets.join("big.js.gz"), &bytes).unwrap();
+    let asset = get("/assets/big.js", "gzip").await;
+    assert_eq!(asset.headers()["content-encoding"], "gzip");
+    assert_eq!(asset.headers()["vary"], "accept-encoding");
+    assert_eq!(asset.content_length(), Some(bytes.len() as u64));
+    assert_eq!(asset.bytes().await.unwrap().as_ref(), bytes);
+    let plain = get("/assets/big.js", "identity").await;
+    assert_eq!(plain.text().await.unwrap(), script);
+
     let font = get("/assets/font.woff2", "gzip").await;
     assert_eq!(font.headers()["content-type"], "font/woff2");
     assert!(!font.headers().contains_key("content-encoding"));

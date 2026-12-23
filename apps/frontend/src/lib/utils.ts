@@ -1,15 +1,14 @@
 export { cn } from "cn";
 
-export const formatNumber = (n: number): string => {
-  return new Intl.NumberFormat("fr-FR").format(n);
-};
+const numberFormatter = new Intl.NumberFormat("fr-FR");
+const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "short",
+  timeStyle: "medium",
+});
 
-export const formatDate = (iso: string): string => {
-  return new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "medium",
-  }).format(new Date(iso));
-};
+export const formatNumber = (n: number): string => numberFormatter.format(n);
+
+export const formatDate = (iso: string): string => dateFormatter.format(new Date(iso));
 
 export const formatUptime = (seconds: number): string => {
   const d = Math.floor(seconds / 86400);

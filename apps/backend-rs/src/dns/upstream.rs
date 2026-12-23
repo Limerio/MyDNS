@@ -37,12 +37,29 @@ pub fn parse_address(upstream: &str) -> Option<SocketAddr> {
     }
 }
 
+#[derive(Clone)]
 pub struct Resolved {
     pub response: Vec<u8>,
     pub upstream: Arc<str>,
 }
 
+type Followers = Mutex<HashMap<Vec<u8>, Vec<oneshot::Sender<Resolved>>>>;
+
+struct Flight<'a> {
+    followers: &'a Followers,
+    key: Option<&'a [u8]>,
+}
+
+impl Drop for Flight<'_> {
+    fn drop(&mut self) {
+        if let Some(key) = self.key {
+            lock(self.followers).remove(key);
+        }
+    }
+}
+
 pub struct Resolver {
+    followers: Followers,
     upstreams: Vec<Upstream>,
 }
 
@@ -63,13 +80,54 @@ impl Resolver {
                 })
             })
             .collect();
-        Self { upstreams }
+        Self {
+            upstreams,
+            followers: Mutex::default(),
+        }
+    }
+
+    pub async fn resolve(
+        &self,
+        query: &Query<'_>,
+        on_answer: impl FnOnce(&[u8]),
+    ) -> Option<Resolved> {
+        // Match every wire byte except the transaction ID, including EDNS options.
+        let key = &query.packet()[2..];
+        let follower = {
+            let mut flights = lock(&self.followers);
+            if let Some(waiters) = flights.get_mut(key) {
+                let (tx, rx) = oneshot::channel();
+                waiters.push(tx);
+                Some(rx)
+            } else {
+                flights.insert(key.to_vec(), Vec::new());
+                None
+            }
+        };
+        if let Some(rx) = follower {
+            let mut result = rx.await.ok()?;
+            query.adopt(&mut result.response);
+            return Some(result);
+        }
+        let mut flight = Flight {
+            followers: &self.followers,
+            key: Some(key),
+        };
+        let result = self.exchange(query).await?;
+        // Populate the cache once, before releasing the waiting clients.
+        on_answer(&result.response);
+        let waiters = lock(flight.followers).remove(key).unwrap_or_default();
+        flight.key = None;
+        for waiter in waiters {
+            let _ = waiter.send(result.clone());
+        }
+        Some(result)
     }
 
     /// Asks the upstreams in order and returns the first answer. The next one is
     /// asked when one fails or uses up its head start, and the earlier ones can
     /// still answer.
-    pub async fn resolve(&self, query: &Query<'_>) -> Option<Resolved> {
+    async fn exchange(&self, query: &Query<'_>) -> Option<Resolved> {
         let (mut order, failing): (Vec<_>, Vec<_>) = self
             .upstreams
             .iter()

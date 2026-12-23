@@ -309,7 +309,7 @@ pub struct NewQueryLog {
     pub upstream: Option<String>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct LogFilter {
     pub action: Option<QueryAction>,
     pub domain: Option<String>,

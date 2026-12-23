@@ -492,3 +492,82 @@ async fn new_upstreams_apply_without_a_restart() {
     ask_udp(server.address, &query("two.example", RecordType::A)).await;
     assert_eq!((before.queries(), after.queries()), (1, 1));
 }
+
+#[tokio::test]
+async fn simultaneous_misses_share_one_exchange_and_keep_client_ids() {
+    let upstream = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut config = settings(&[]);
+    config.upstreams = vec![upstream.local_addr().unwrap().to_string()];
+    let server = serve(config).await;
+    let mut clients = JoinSet::new();
+    for id in 0..32 {
+        let address = server.address;
+        clients.spawn(async move {
+            let mut request = query("burst.example", RecordType::A);
+            request.metadata.id = id;
+            let response = ask_udp(address, &request).await;
+            assert_eq!(response.metadata.id, id);
+            assert_eq!(addresses(&response), ["192.0.2.1"]);
+        });
+    }
+    let mut buf = [0; 512];
+    let (len, peer) = tokio::time::timeout(Duration::from_secs(2), upstream.recv_from(&mut buf))
+        .await
+        .unwrap()
+        .unwrap();
+    let request = Message::from_vec(&buf[..len]).unwrap();
+    tokio::time::timeout(Duration::from_secs(1), async {
+        while server.engine.cache_misses() < 32 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    let answer = reply_with(&request, 300, &[ANSWER]).to_vec().unwrap();
+    upstream.send_to(&answer, peer).await.unwrap();
+    while let Some(result) = clients.join_next().await {
+        result.unwrap();
+    }
+    assert_eq!(
+        upstream.try_recv_from(&mut buf).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+}
+
+#[tokio::test]
+async fn hot_answers_refresh_before_expiry_without_delaying_clients() {
+    let upstream = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+    let mut config = settings(&[]);
+    config.upstreams = vec![upstream.local_addr().unwrap().to_string()];
+    let server = serve(config).await;
+    let ask = async || ask_udp(server.address, &query("hot.example", RecordType::A)).await;
+    let respond = async |ip| {
+        let mut buf = [0; 512];
+        let (len, peer) = upstream.recv_from(&mut buf).await.unwrap();
+        let request = Message::from_vec(&buf[..len]).unwrap();
+        let answer = reply_with(&request, 60, &[ip]).to_vec().unwrap();
+        upstream.send_to(&answer, peer).await.unwrap();
+    };
+    tokio::time::timeout(Duration::from_secs(2), async {
+        tokio::join!(ask(), respond(ANSWER))
+    })
+    .await
+    .unwrap();
+    ask().await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(56)).await;
+    tokio::time::resume();
+    assert_eq!(addresses(&ask().await), ["192.0.2.1"]);
+    assert_eq!(addresses(&ask().await), ["192.0.2.1"]);
+    tokio::time::timeout(Duration::from_secs(1), respond([192, 0, 2, 2]))
+        .await
+        .unwrap();
+    tokio::time::timeout(Duration::from_secs(1), async {
+        while addresses(&ask().await) != ["192.0.2.2"] {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(server.engine.cache_misses(), 1);
+}

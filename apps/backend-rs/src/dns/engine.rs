@@ -13,7 +13,7 @@ use tokio::{
 };
 
 use super::{
-    cache::Cache,
+    cache::{Cache, Lookup},
     upstream::Resolver,
     wire::{self, Invalid, Query},
 };
@@ -25,6 +25,7 @@ use crate::{
 const RATE_PERIOD: Duration = Duration::from_secs(1);
 const MAX_TRACKED_CLIENTS: usize = 4096;
 const MAX_FORWARDED: usize = 4096;
+const MAX_REFRESHES: usize = 16;
 
 pub type Filter = dyn Fn(&str) -> Option<&'static str> + Send + Sync;
 
@@ -85,7 +86,8 @@ pub struct Forward {
 pub struct Engine {
     settings: ArcSwap<Settings>,
     resolver: ArcSwap<Resolver>,
-    cache: Cache,
+    cache: Arc<Cache>,
+    refreshes: Arc<Semaphore>,
     limiter: RateLimiter,
     filter: Box<Filter>,
     events: mpsc::Sender<QueryEvent>,
@@ -99,7 +101,8 @@ impl Engine {
     pub fn new(settings: Settings, filter: Box<Filter>, events: mpsc::Sender<QueryEvent>) -> Self {
         Self {
             resolver: ArcSwap::from_pointee(Resolver::new(&settings.upstreams)),
-            cache: Cache::new(&settings),
+            cache: Arc::new(Cache::new(&settings)),
+            refreshes: Arc::new(Semaphore::new(MAX_REFRESHES)),
             settings: ArcSwap::from_pointee(settings),
             limiter: RateLimiter::new(RATE_PERIOD, MAX_TRACKED_CLIENTS),
             filter,
@@ -155,7 +158,26 @@ impl Engine {
             self.publish(event(domain, QueryAction::Blocked, Some(reason)));
             return Answer::Ready;
         }
-        if self.cache.get(&query.cache_key(), &query, out) {
+        let lookup = self.cache.get(&query.cache_key(), &query, out);
+        if !matches!(lookup, Lookup::Miss) {
+            if let Lookup::Refresh(stored) = lookup
+                && let Ok(permit) = self.refreshes.clone().try_acquire_owned()
+            {
+                let cache = self.cache.clone();
+                let resolver = self.resolver.load_full();
+                let settings = self.settings.load_full();
+                let packet = packet.to_vec();
+                tokio::spawn(async move {
+                    let _permit = permit;
+                    if let Ok(query) = Query::parse(&packet) {
+                        resolver
+                            .resolve(&query, |response| {
+                                cache.insert(&query.cache_key(), response, &settings, Some(stored));
+                            })
+                            .await;
+                    }
+                });
+            }
             if transport == Transport::Udp {
                 query.fit_udp(out);
             }
@@ -183,13 +205,17 @@ impl Engine {
             return out;
         };
         let resolver = self.resolver.load_full();
-        let Some(resolved) = resolver.resolve(&query).await else {
+        let Some(resolved) = resolver
+            .resolve(&query, |response| {
+                self.cache
+                    .insert(&query.cache_key(), response, &self.settings.load(), None);
+            })
+            .await
+        else {
             query.write_refused(&mut out);
             return out;
         };
         out = resolved.response;
-        self.cache
-            .insert(&query.cache_key(), &out, &self.settings.load());
         if forward.transport == Transport::Udp {
             query.fit_udp(&mut out);
         }

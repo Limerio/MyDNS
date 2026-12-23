@@ -248,3 +248,23 @@ fn allow_wins_at_equal_priority_and_higher_priority_wins_otherwise() {
         assert_eq!(blocks(1, 2), Some(false), "{deny:?} {allow:?}");
     }
 }
+
+#[test]
+fn grouped_regexes_preserve_priority_and_ignore_invalid_patterns() {
+    use PatternType::Regex;
+    use RuleType::{Allow, Deny};
+    let rules = RuleSet::new(&[
+        rule(Deny, Regex, "ads", 1),
+        rule(Allow, Regex, "trusted", 1),
+        rule(Deny, Regex, "[", 1),
+        rule(Deny, Regex, "TRACK", 1),
+        rule(Allow, Regex, "safe", 1),
+        rule(Deny, Regex, "override", 2),
+    ]);
+    assert_eq!(rules.blocks("ads.example"), Some(true));
+    assert_eq!(rules.blocks("track.example"), Some(true));
+    assert_eq!(rules.blocks("trusted.ads.example"), Some(false));
+    assert_eq!(rules.blocks("safe.track.example"), Some(false));
+    assert_eq!(rules.blocks("override.safe.example"), Some(true));
+    assert_eq!(rules.blocks("other.example"), None);
+}

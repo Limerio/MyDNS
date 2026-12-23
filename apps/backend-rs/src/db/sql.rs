@@ -164,6 +164,10 @@ macro_rules! impl_sql_storage {
             }
 
             fn push_filter(query: &mut QueryBuilder<$db>, filter: &LogFilter) {
+                // Even WHERE TRUE prevents SQLite from using its COUNT(*) fast path.
+                if filter == &LogFilter::default() {
+                    return;
+                }
                 query.push(" WHERE TRUE");
                 if let Some(action) = filter.action {
                     query.push(" AND action = ").push_bind(action.as_str());

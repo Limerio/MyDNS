@@ -1,10 +1,11 @@
 use std::{
-    collections::HashMap,
     hash::{BuildHasher, RandomState},
     net::IpAddr,
+    num::NonZeroUsize,
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+use lru::LruCache;
 use tokio::time::{Duration, Instant};
 
 const SHARDS: usize = 16;
@@ -14,38 +15,29 @@ struct Bucket {
     refilled: Instant,
 }
 
-type Shard = HashMap<IpAddr, Bucket>;
+type Shard = LruCache<IpAddr, Bucket>;
 
 pub struct RateLimiter {
     shards: [Mutex<Shard>; SHARDS],
     hasher: RandomState,
     period: Duration,
-    shard_capacity: usize,
 }
 
 impl RateLimiter {
     pub fn new(period: Duration, max_clients: usize) -> Self {
+        let capacity = NonZeroUsize::new(max_clients.div_ceil(SHARDS)).unwrap_or(NonZeroUsize::MIN);
         Self {
-            shards: std::array::from_fn(|_| Mutex::default()),
+            shards: std::array::from_fn(|_| Mutex::new(LruCache::new(capacity))),
             hasher: RandomState::new(),
             period,
-            shard_capacity: max_clients.div_ceil(SHARDS),
         }
     }
 
     pub fn allow(&self, client: IpAddr, limit: f64) -> bool {
-        let now = Instant::now();
         let index = self.hasher.hash_one(client) as usize % SHARDS;
         let mut shard = lock(&self.shards[index]);
-        if shard.len() >= self.shard_capacity && !shard.contains_key(&client) {
-            self.evict_refilled(&mut shard, now);
-            if shard.len() >= self.shard_capacity
-                && let Some(any) = shard.keys().next().copied()
-            {
-                shard.remove(&any);
-            }
-        }
-        let bucket = shard.entry(client).or_insert(Bucket {
+        let now = Instant::now();
+        let bucket = shard.get_or_insert_mut(client, || Bucket {
             tokens: limit,
             refilled: now,
         });
@@ -67,7 +59,13 @@ impl RateLimiter {
     }
 
     fn evict_refilled(&self, shard: &mut Shard, now: Instant) {
-        shard.retain(|_, bucket| now - bucket.refilled < self.period);
+        // Every access updates refilled, so idle entries are all at the LRU end.
+        while shard
+            .peek_lru()
+            .is_some_and(|(_, bucket)| now - bucket.refilled >= self.period)
+        {
+            shard.pop_lru();
+        }
     }
 
     pub fn clients(&self) -> usize {
@@ -89,6 +87,24 @@ mod tests {
 
     fn ip(n: u32) -> IpAddr {
         Ipv4Addr::from_bits(n).into()
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn capacity_pressure_preserves_recent_clients_limits() {
+        let limiter = RateLimiter::new(SECOND, SHARDS * 2);
+        let mut clients = (0..)
+            .map(ip)
+            .filter(|client| (limiter.hasher.hash_one(*client) as usize).is_multiple_of(SHARDS));
+        let first = clients.next().unwrap();
+        let second = clients.next().unwrap();
+        let third = clients.next().unwrap();
+
+        assert!(limiter.allow(first, 1.0));
+        assert!(limiter.allow(second, 1.0));
+        assert!(!limiter.allow(first, 1.0));
+        assert!(limiter.allow(third, 1.0));
+        assert!(!limiter.allow(first, 1.0));
+        assert!(limiter.allow(second, 1.0));
     }
 
     #[tokio::test(start_paused = true)]
