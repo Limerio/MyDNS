@@ -27,7 +27,9 @@ export const aliasSchema = z.object({ alias: text(100) });
 
 export const sourceSchema = z.object({
   name: requiredText(100),
-  url: z.url({ protocol: /^https?$/, error: "Adresse http:// ou https:// invalide" }),
+  url: z
+    .url({ protocol: /^https?$/, error: "Adresse http:// ou https:// invalide" })
+    .check(z.maxLength(2048, "2048 caractères maximum")),
 });
 
 const SOCKET_ADDRESS = /^(?:\[(?<ipv6>[^%\]]+)(?:%\d+)?\]|(?<ipv4>[^:]+)):(?<port>\d+)$/;

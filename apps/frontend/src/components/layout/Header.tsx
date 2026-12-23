@@ -19,10 +19,12 @@ export const Header = () => {
       <div className="flex items-center gap-2">
         <Badge variant={connected ? "live" : "outline"}>
           <span className="size-1.5 rounded-full bg-current" />
-          <SwapText
-            value={connected ? "Temps réel actif" : "Hors ligne"}
-            options={["Temps réel actif", "Hors ligne"]}
-          />
+          <span className="max-[22.5rem]:sr-only">
+            <SwapText
+              value={connected ? "Temps réel actif" : "Hors ligne"}
+              options={["Temps réel actif", "Hors ligne"]}
+            />
+          </span>
         </Badge>
         <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème">
           {theme === "dark" ? <Sun /> : <Moon />}

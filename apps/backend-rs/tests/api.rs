@@ -248,6 +248,12 @@ async fn invalid_bodies_report_errors_like_zod() {
         .await,
         json!({ "name": ["Required"], "url": ["Invalid url"] })
     );
+    let too_long = format!("{:a<2049}", "https://lists.example/");
+    let source = json!({ "name": "Longue", "url": too_long });
+    assert_eq!(
+        fields("POST", "/api/v1/blocklists/sources", source).await,
+        json!({ "url": ["String must contain at most 2048 character(s)"] })
+    );
     let settings = json!({ "upstreams": [], "cacheMaxEntries": 5, "rateLimitPerIp": 5000 });
     assert_eq!(
         fields("PATCH", "/api/v1/settings", settings).await,

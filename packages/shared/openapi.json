@@ -1412,7 +1412,8 @@
           },
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "maxLength": 2048
           },
           "enabled": {
             "type": "boolean"
@@ -1850,7 +1851,8 @@
           },
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "maxLength": 2048
           },
           "enabled": {
             "type": "boolean"

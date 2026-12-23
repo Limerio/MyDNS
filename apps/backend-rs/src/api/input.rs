@@ -31,6 +31,7 @@ use crate::model::{
 };
 
 const ANY: i64 = i64::MAX;
+const MAX_URL: usize = 2048;
 
 pub trait Input: Sized {
     const NAME: &'static str;
@@ -146,7 +147,7 @@ impl Input for NewBlocklistSource {
 
     fn read(fields: &mut Fields) -> Option<Self> {
         let name = fields.required("name", text(1, 100));
-        let url = fields.required("url", url());
+        let url = fields.required("url", url(MAX_URL));
         let enabled = fields.optional("enabled", boolean());
         let format = fields.optional("format", one_of(BlocklistFormat::VALUES));
         let schedule = fields.optional("schedule", one_of(SyncSchedule::VALUES));
@@ -166,7 +167,7 @@ impl Input for BlocklistSourcePatch {
     fn read(fields: &mut Fields) -> Option<Self> {
         Some(Self {
             name: fields.optional("name", text(1, 100)),
-            url: fields.optional("url", url()),
+            url: fields.optional("url", url(MAX_URL)),
             enabled: fields.optional("enabled", boolean()),
             format: fields.optional("format", one_of(BlocklistFormat::VALUES)),
             schedule: fields.optional("schedule", one_of(SyncSchedule::VALUES)),

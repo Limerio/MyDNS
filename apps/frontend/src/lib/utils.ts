@@ -1,6 +1,7 @@
 export { cn } from "cn";
 
 const numberFormatter = new Intl.NumberFormat("fr-FR");
+const pluralRules = new Intl.PluralRules("fr-FR");
 const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short",
   timeStyle: "medium",
@@ -8,6 +9,18 @@ const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
 const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
 
 export const formatNumber = (n: number): string => numberFormatter.format(n);
+
+export const formatEntries = (n: number): string =>
+  `${formatNumber(n)} ${pluralRules.select(n) === "one" ? "entrée" : "entrées"}`;
+
+export const splitSourceUrl = (url: string): { folder: string; file: string } => {
+  const { protocol, host, pathname, search } = new URL(url);
+  const fileStart = pathname.lastIndexOf("/") + 1;
+  return {
+    folder: `${protocol}//${host}${pathname.slice(0, fileStart)}`,
+    file: `${pathname.slice(fileStart)}${search && "?…"}`,
+  };
+};
 
 export const formatDate = (iso: string): string => dateFormatter.format(new Date(iso));
 

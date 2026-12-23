@@ -39,6 +39,11 @@ test("a blocklist needs a name and an http address", () => {
   expect(sourceSchema.parse(source).name).toBe("Liste");
   expect(errors(sourceSchema, { ...source, name: "  " })).toEqual(["name: Champ obligatoire"]);
   expect(errors(sourceSchema, { ...source, url: "http://127.0.0.1:80/a" })).toBeUndefined();
+  const longest = "https://lists.example/".padEnd(2048, "a");
+  expect(errors(sourceSchema, { ...source, url: longest })).toBeUndefined();
+  expect(errors(sourceSchema, { ...source, url: `${longest}a` })).toEqual([
+    "url: 2048 caractères maximum",
+  ]);
 });
 
 test.each(["", "invalide", "ftp://lists.example", "https://"])("%j is not a list URL", (url) => {

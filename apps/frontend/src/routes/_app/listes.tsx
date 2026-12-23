@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Row, Rows } from "@/components/ui/row-presence";
+import { LoadError } from "@/components/LoadErrorBoundary";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import {
   blocklistSourcesQuery,
@@ -24,24 +25,36 @@ import {
   updateBlocklistSourceMutation,
 } from "@/api/blocklists";
 import { sourceSchema } from "@/lib/schemas";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { formatDate, formatEntries, splitSourceUrl } from "@/lib/utils";
 
-const STATUS_VARIANT = {
-  ok: "soft",
-  error: "danger",
-  pending: "outline",
-} as const satisfies Record<SyncStatus, string>;
+const SYNC_STATUS = {
+  ok: { variant: "soft", label: "À jour" },
+  error: { variant: "danger", label: "Échec" },
+  pending: { variant: "outline", label: "En attente" },
+} as const satisfies Record<SyncStatus, { variant: string; label: string }>;
+
+const SourceUrl = ({ url }: { url: string }) => {
+  const { folder, file } = splitSourceUrl(url);
+  return (
+    <p dir="ltr" className="flex text-xs text-muted-foreground" title={folder + file}>
+      <span className="truncate">{folder}</span>
+      <span className="max-w-full shrink-0 truncate">{file}</span>
+    </p>
+  );
+};
 
 const BlocklistsPage = () => {
   const [showForm, setShowForm] = useState(false);
 
-  const { data: sources } = useQuery(blocklistSourcesQuery);
+  const { data: sources, isError: sourcesFailed } = useQuery(blocklistSourcesQuery);
   const { data: status } = useQuery(blocklistStatusQuery);
 
   const syncAll = useMutation(syncBlocklistsMutation);
   const createSource = useMutation(createBlocklistSourceMutation);
   const toggleSource = useMutation(updateBlocklistSourceMutation);
   const deleteSource = useMutation(deleteBlocklistSourceMutation);
+
+  const syncing = syncAll.isPending || status?.syncing === true;
 
   const form = useAppForm({
     defaultValues: { name: "", url: "" },
@@ -66,14 +79,14 @@ const BlocklistsPage = () => {
           <h1 className="text-3xl font-bold">Listes de blocage</h1>
           {status ? (
             <div className="text-muted-foreground">
-              <p>{formatNumber(status.entryCount)} entrées</p>
+              <p>{formatEntries(status.entryCount)}</p>
               <p>Dernière sync : {status.lastSyncAt ? formatDate(status.lastSyncAt) : "Jamais"}</p>
             </div>
           ) : (
             <SkeletonRows count={2} className="h-6.5" />
           )}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Dialog open={showForm} onOpenChange={setShowForm}>
             <DialogTrigger asChild>
               <Button variant="outline">
@@ -96,11 +109,11 @@ const BlocklistsPage = () => {
               </form.AppForm>
             </DialogContent>
           </Dialog>
-          <Button onClick={() => syncAll.mutate()} disabled={syncAll.isPending || status?.syncing}>
+          <Button onClick={() => syncAll.mutate()} disabled={syncing}>
             <ConfirmLabel succeededAt={syncAll.isSuccess ? syncAll.submittedAt : 0} done="Terminé">
-              <RefreshCw className={`size-4 ${syncAll.isPending ? "animate-spin" : ""}`} />
+              <RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} />
               <SwapText
-                value={syncAll.isPending ? "Synchronisation…" : "Synchroniser tout"}
+                value={syncing ? "Synchronisation…" : "Synchroniser tout"}
                 options={["Synchronisation…", "Synchroniser tout"]}
               />
             </ConfirmLabel>
@@ -113,26 +126,43 @@ const BlocklistsPage = () => {
           <CardTitle>Sources</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!sources && <SkeletonRows count={2} className="h-[81px] border-b border-border/60" />}
+          {!sources &&
+            (sourcesFailed ? (
+              <LoadError />
+            ) : (
+              <SkeletonRows count={2} className="h-[81px] border-b border-border/60" />
+            ))}
           {sources && (
             <Rows className="-mb-4">
+              {sources.length === 0 && (
+                <Row key="empty" className="pb-4">
+                  <p className="text-sm text-muted-foreground">
+                    Aucune liste. Ajoutez-en une pour bloquer ses domaines.
+                  </p>
+                </Row>
+              )}
               {sources.map((s) => (
                 <Row key={s._id} className="pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium">{s.name}</span>
-                        <Badge variant={STATUS_VARIANT[s.lastSyncStatus]}>
+                  <div className="flex items-center justify-between gap-4 border-b border-border/60 pb-4">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span
+                          className="line-clamp-2 min-w-0 font-medium wrap-anywhere"
+                          title={s.name}
+                        >
+                          {s.name}
+                        </span>
+                        <Badge variant={SYNC_STATUS[s.lastSyncStatus].variant} className="shrink-0">
                           {s.lastSyncStatus === "error" && <TriangleAlert />}
-                          {s.lastSyncStatus}
+                          {SYNC_STATUS[s.lastSyncStatus].label}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground truncate max-w-lg">{s.url}</p>
+                      <SourceUrl url={s.url} />
                       <p className="text-xs text-muted-foreground">
-                        {s.format} · {formatNumber(s.entryCount)} entrées
+                        {s.format} · {formatEntries(s.entryCount)}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-3">
                       <Switch
                         aria-label={`Activer la liste ${s.name}`}
                         checked={s.enabled}

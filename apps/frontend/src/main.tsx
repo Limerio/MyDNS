@@ -15,6 +15,11 @@ const render = () => {
   );
 };
 
+if (import.meta.env.DEV) {
+  const { startDataToggle } = await import("@/dev/dataToggle");
+  startDataToggle();
+}
+
 void router.load().then(render);
 
 const EVENT_FONTS = [

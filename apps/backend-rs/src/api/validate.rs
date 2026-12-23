@@ -173,9 +173,11 @@ pub fn text(min: usize, max: usize) -> Check<String> {
     })
 }
 
-pub fn url() -> Check<String> {
-    Check::new(json!({ "type": "string", "format": "uri" }), |value| {
-        let text = read_text(value, 0, usize::MAX)?;
+pub fn url(max: usize) -> Check<String> {
+    let mut schema = text_schema(0, max);
+    schema["format"] = "uri".into();
+    Check::new(schema, move |value| {
+        let text = read_text(value, 0, max)?;
         match url::Url::parse(&text) {
             Ok(_) => Ok(text),
             Err(_) => Err(vec!["Invalid url".into()]),
