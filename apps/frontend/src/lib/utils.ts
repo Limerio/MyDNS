@@ -1,9 +1,4 @@
-import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
-
-export const cn = (...inputs: ClassValue[]) => {
-  return twMerge(clsx(inputs));
-};
+export { cn } from "cn";
 
 export const formatNumber = (n: number): string => {
   return new Intl.NumberFormat("fr-FR").format(n);
