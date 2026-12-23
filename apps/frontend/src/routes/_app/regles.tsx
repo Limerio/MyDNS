@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Rule } from "@mydns/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,7 +57,7 @@ const Count = ({ rules }: { rules: unknown[] | undefined }) => {
   return <span className="ml-1 inline-block min-w-9 text-left">({rules?.length ?? "–"})</span>;
 };
 
-export const RulesPage = () => {
+const RulesPage = () => {
   const [pattern, setPattern] = useState("");
   const [comment, setComment] = useState("");
   const [type, setType] = useState<"allow" | "deny">("deny");
@@ -188,3 +189,7 @@ export const RulesPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/regles")({
+  component: RulesPage,
+});

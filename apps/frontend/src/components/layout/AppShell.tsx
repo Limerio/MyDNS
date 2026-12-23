@@ -1,12 +1,12 @@
-import { Suspense } from "react";
-import { Outlet, useLocation } from "react-router-dom";
-import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
+import { useEffect } from "react";
+import { Outlet } from "@tanstack/react-router";
+import { connectLiveWs } from "@/stores/live";
 import { BackgroundLayers, Header } from "./Header";
 import { ErrorNotice } from "./ErrorNotice";
 import { Sidebar } from "./Sidebar";
 
 export const AppShell = () => {
-  const { pathname } = useLocation();
+  useEffect(() => connectLiveWs(), []);
 
   return (
     <div className="relative isolate flex min-h-screen w-full flex-col">
@@ -16,11 +16,7 @@ export const AppShell = () => {
         <Sidebar />
         <main className="w-full min-w-0 flex-1 px-4 py-6 lg:px-12 xl:px-16">
           <ErrorNotice />
-          <Suspense fallback={<p className="text-muted-foreground">Chargement…</p>}>
-            <LoadErrorBoundary key={pathname}>
-              <Outlet />
-            </LoadErrorBoundary>
-          </Suspense>
+          <Outlet />
         </main>
       </div>
     </div>

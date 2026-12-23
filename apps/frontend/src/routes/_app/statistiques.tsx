@@ -1,5 +1,6 @@
 import { Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -11,12 +12,12 @@ import {
   type StatsPeriod,
 } from "@/api/stats";
 import { formatNumber } from "@/lib/utils";
-import { TrafficChart } from "@/pages/lazy";
+import { prefetchChart, TrafficChart } from "@/lib/charts";
 
 const TOP_LIMIT = 15;
 const TOP_LIST = "min-h-[calc(412px+1.5rem)] space-y-2";
 
-export const StatsPage = () => {
+const StatsPage = () => {
   const [period, setPeriod] = useState<StatsPeriod>("24h");
 
   const { data: timeline } = useQuery(statsTimelineQuery(period));
@@ -91,3 +92,8 @@ export const StatsPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/statistiques")({
+  loader: () => prefetchChart(TrafficChart),
+  component: StatsPage,
+});

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { Activity, Ban, HardDrive, Users } from "lucide-react";
 import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -8,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { statsOverviewQuery, statsTimelineQuery, topBlockedQuery } from "@/api/stats";
 import { formatNumber } from "@/lib/utils";
-import { ActivityChart } from "@/pages/lazy";
+import { ActivityChart, prefetchChart } from "@/lib/charts";
 
-export const DashboardPage = () => {
+const DashboardPage = () => {
   const { data: overview } = useQuery(statsOverviewQuery);
   const { data: timeline } = useQuery(statsTimelineQuery("24h"));
   const { data: topBlocked } = useQuery(topBlockedQuery(10));
@@ -83,3 +84,9 @@ export const DashboardPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/")({
+  codeSplitGroupings: [],
+  loader: () => prefetchChart(ActivityChart),
+  component: DashboardPage,
+});

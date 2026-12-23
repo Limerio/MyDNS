@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Eye, Pencil } from "lucide-react";
@@ -9,9 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { devicesQuery, updateDeviceMutation } from "@/api/devices";
 import { formatDate, formatNumber } from "@/lib/utils";
-import { prefetchOnIntent } from "@/pages/lazy";
 
-export const DevicesPage = () => {
+const DevicesPage = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [alias, setAlias] = useState("");
 
@@ -87,7 +86,7 @@ export const DevicesPage = () => {
                         asChild
                         aria-label={`Voir ${d.alias ?? d.ip}`}
                       >
-                        <Link to={`/appareils/${d._id}`} {...prefetchOnIntent("/appareils/:id")}>
+                        <Link to="/appareils/$id" params={{ id: d._id }}>
                           <Eye className="size-4" />
                         </Link>
                       </Button>
@@ -119,3 +118,7 @@ export const DevicesPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/appareils/")({
+  component: DevicesPage,
+});

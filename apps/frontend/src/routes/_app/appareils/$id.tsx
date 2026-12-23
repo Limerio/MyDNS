@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,10 +11,9 @@ import { Pagination } from "@/components/queries/Pagination";
 import { deviceQuery, deviceQueryLogQuery } from "@/api/devices";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { useScrollTop } from "@/lib/useScrollTop";
-import { prefetchOnIntent } from "@/pages/lazy";
 
-export const DeviceDetailPage = () => {
-  const { id } = useParams() as { id: string };
+const DeviceDetailPage = () => {
+  const { id } = Route.useParams();
   const [page, setPage] = useState(1);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -30,7 +29,7 @@ export const DeviceDetailPage = () => {
     <div className="w-full space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild aria-label="Retour aux appareils">
-          <Link to="/appareils" {...prefetchOnIntent("/appareils")}>
+          <Link to="/appareils">
             <ArrowLeft className="size-4" />
           </Link>
         </Button>
@@ -131,3 +130,8 @@ export const DeviceDetailPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/appareils/$id")({
+  remountDeps: ({ params }) => params,
+  component: DeviceDetailPage,
+});

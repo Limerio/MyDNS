@@ -5,8 +5,7 @@ import "@fontsource/shippori-mincho/latin-400.css";
 import "@fontsource/shippori-mincho/latin-700.css";
 import "./index.css";
 import App from "./App";
-import { getToken } from "@/api/http";
-import { loadPageAt } from "@/pages/lazy";
+import { router } from "@/router";
 
 const render = () => {
   createRoot(document.getElementById("root")!).render(
@@ -16,8 +15,7 @@ const render = () => {
   );
 };
 
-if (getToken()) void loadPageAt(window.location.pathname).then(render);
-else render();
+void router.load().then(render);
 
 window.addEventListener("load", () => void import("./fonts-extended").catch(() => {}), {
   once: true,

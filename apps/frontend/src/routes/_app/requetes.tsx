@@ -1,6 +1,7 @@
 import type { QueryAction } from "@mydns/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ const COLUMNS =
 const ROW_HEIGHT = { phone: 64, wide: 40 };
 const ROW_CLASS = "h-16 border-b border-border/30 md:h-10";
 
-export const QueriesPage = () => {
+const QueriesPage = () => {
   "use no memo";
 
   const [page, setPage] = useState(1);
@@ -177,3 +178,7 @@ export const QueriesPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/requetes")({
+  component: QueriesPage,
+});

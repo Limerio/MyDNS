@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Flame, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { BackgroundLayers } from "@/components/layout/Header";
 import { loginMutation } from "@/api/auth";
-import { prefetchOnIntent } from "@/pages/lazy";
+import { ActivityChart, prefetchChart } from "@/lib/charts";
 
-export const LoginPage = () => {
+const prefetchDashboard = () => prefetchChart(ActivityChart);
+
+const LoginPage = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -18,7 +20,7 @@ export const LoginPage = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    login.mutate({ username, password }, { onSuccess: () => void navigate("/") });
+    login.mutate({ username, password }, { onSuccess: () => void navigate({ to: "/" }) });
   };
 
   return (
@@ -62,7 +64,9 @@ export const LoginPage = () => {
               type="submit"
               className="w-full"
               disabled={login.isPending}
-              {...prefetchOnIntent("/")}
+              onMouseEnter={prefetchDashboard}
+              onFocus={prefetchDashboard}
+              onTouchStart={prefetchDashboard}
             >
               {login.isPending ? "Connexion…" : "Se connecter"}
             </Button>
@@ -72,3 +76,8 @@ export const LoginPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/login")({
+  codeSplitGroupings: [],
+  component: LoginPage,
+});

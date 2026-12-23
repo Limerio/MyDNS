@@ -1,6 +1,7 @@
 import { defineConfig } from "oxlint";
 
 export default defineConfig({
+  ignorePatterns: ["**/routeTree.gen.ts"],
   plugins: ["jsx-a11y", "react", "import", "typescript", "unicorn"],
   jsPlugins: ["./tools/oxlint/plugin.mjs"],
   options: {
@@ -54,7 +55,7 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/frontend/src/pages/QueriesPage.tsx"],
+      files: ["apps/frontend/src/routes/_app/requetes.tsx"],
       rules: {
         "react/incompatible-library": "off",
       },

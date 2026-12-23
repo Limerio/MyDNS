@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { BlockResponse, SettingsPatch } from "@mydns/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,7 +29,7 @@ const SystemRow = ({ label, children }: { label: string; children: ReactNode }) 
 
 type SettingsDraft = Partial<Record<"upstreams" | "logRetentionDays" | "rateLimitPerIp", string>>;
 
-export const SettingsPage = () => {
+const SettingsPage = () => {
   const { data: settings } = useQuery(settingsQuery);
   const { data: system } = useQuery(systemInfoQuery);
 
@@ -201,3 +202,7 @@ export const SettingsPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/parametres")({
+  component: SettingsPage,
+});

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
+import { Link, type LinkProps } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   LayoutDashboard,
@@ -15,10 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { prefetchOnIntent, type PagePath } from "@/pages/lazy";
 
-const links: { to: PagePath; label: string; icon: LucideIcon }[] = [
+const links: { to: LinkProps["to"]; label: string; icon: LucideIcon }[] = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard },
   { to: "/requetes", label: "Requêtes DNS", icon: List },
   { to: "/statistiques", label: "Statistiques", icon: BarChart3 },
@@ -41,24 +39,24 @@ const NavLinks = ({ onNavigate }: { onNavigate?: () => void }) => {
   return (
     <nav className="flex flex-1 flex-col gap-1">
       {links.map(({ to, label, icon: Icon }) => (
-        <NavLink
+        <Link
           key={to}
           to={to}
-          end={to === "/"}
-          {...prefetchOnIntent(to)}
+          activeOptions={{ exact: to === "/", includeSearch: false }}
           onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-              isActive
-                ? "bg-sidebar-accent text-sidebar-primary font-medium shadow-[0_0_16px_oklch(0.58_0.2_27/0.15)]"
-                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-            )
-          }
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
+          activeProps={{
+            className:
+              "bg-sidebar-accent text-sidebar-primary font-medium shadow-[0_0_16px_oklch(0.58_0.2_27/0.15)]",
+          }}
+          inactiveProps={{
+            className:
+              "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+          }}
         >
           <Icon className="size-4" />
           {label}
-        </NavLink>
+        </Link>
       ))}
     </nav>
   );

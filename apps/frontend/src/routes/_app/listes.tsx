@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +22,7 @@ import {
 } from "@/api/blocklists";
 import { formatDate, formatNumber } from "@/lib/utils";
 
-export const BlocklistsPage = () => {
+const BlocklistsPage = () => {
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -166,3 +167,7 @@ export const BlocklistsPage = () => {
     </div>
   );
 };
+
+export const Route = createFileRoute("/_app/listes")({
+  component: BlocklistsPage,
+});
