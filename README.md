@@ -30,7 +30,7 @@ pnpm dev:all        # backend (port 3000, DNS 5300, données dans ./data) + fron
 pnpm start          # le même backend, compilé en mode release
 ```
 
-Le backend est dans `apps/backend-rs`. Voir [docs/architecture.md](docs/architecture.md).
+Le backend est dans `apps/backend-rs`. Voir les décisions d'architecture dans [docs/adr](docs/adr).
 
 ```bash
 pnpm rust:check
@@ -60,7 +60,7 @@ Installation sur un Raspberry Pi, avec Docker ou systemd : [docs/raspberry-pi.md
 - Logs DNS écrits par lots, sans ralentir les réponses
 - SPA React servie par le même processus
 
-Détails : [docs/architecture.md](docs/architecture.md). Performances : [docs/benchmarks.md](docs/benchmarks.md).
+Décisions d'architecture : [docs/adr](docs/adr). Performances : [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Configuration
 

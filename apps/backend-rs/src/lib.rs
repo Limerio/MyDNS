@@ -1,7 +1,6 @@
 //! MyDNS backend: a filtering DNS server with an HTTP API.
 //!
-//! `docs/architecture.md` describes how the modules fit together and the
-//! Raspberry Pi 3B budgets they have to respect.
+//! `docs/adr` records the decisions behind its design.
 
 pub mod api;
 pub mod app;
