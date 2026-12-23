@@ -1,11 +1,11 @@
 import { useState } from "react";
 import type { SyncStatus } from "@mydns/shared";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -21,6 +21,7 @@ import {
   syncBlocklistsMutation,
   updateBlocklistSourceMutation,
 } from "@/api/blocklists";
+import { sourceSchema } from "@/lib/schemas";
 import { formatDate, formatNumber } from "@/lib/utils";
 
 const STATUS_VARIANT = {
@@ -31,8 +32,6 @@ const STATUS_VARIANT = {
 
 const BlocklistsPage = () => {
   const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState("");
-  const [url, setUrl] = useState("");
 
   const { data: sources } = useQuery(blocklistSourcesQuery);
   const { data: status } = useQuery(blocklistStatusQuery);
@@ -42,18 +41,21 @@ const BlocklistsPage = () => {
   const toggleSource = useMutation(updateBlocklistSourceMutation);
   const deleteSource = useMutation(deleteBlocklistSourceMutation);
 
-  const handleCreate = () => {
-    createSource.mutate(
-      { name, url, enabled: true, format: "domains", schedule: "daily" },
-      {
-        onSuccess: () => {
-          setShowForm(false);
-          setName("");
-          setUrl("");
+  const form = useAppForm({
+    defaultValues: { name: "", url: "" },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: sourceSchema },
+    onSubmit: ({ value, formApi }) =>
+      createSource.mutate(
+        { ...sourceSchema.parse(value), enabled: true, format: "domains", schedule: "daily" },
+        {
+          onSuccess: () => {
+            setShowForm(false);
+            formApi.reset();
+          },
         },
-      },
-    );
-  };
+      ),
+  });
 
   return (
     <div className="w-full space-y-6">
@@ -79,35 +81,17 @@ const BlocklistsPage = () => {
             <DialogContent aria-describedby={undefined}>
               <DialogTitle>Ajouter une liste</DialogTitle>
               <ErrorNotice />
-              <form
-                className="mt-6 space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleCreate();
-                }}
-              >
-                <div className="space-y-2">
-                  <Label htmlFor="source-name">Nom</Label>
-                  <Input
-                    id="source-name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Ma liste"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="source-url">URL</Label>
-                  <Input
-                    id="source-url"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://…"
-                  />
-                </div>
-                <Button type="submit" disabled={!name || !url || createSource.isPending}>
-                  Créer
-                </Button>
-              </form>
+              <form.AppForm>
+                <form.Form className="mt-6 space-y-4">
+                  <form.AppField name="name">
+                    {(field) => <field.TextField label="Nom" placeholder="Ma liste" />}
+                  </form.AppField>
+                  <form.AppField name="url">
+                    {(field) => <field.TextField label="URL" placeholder="https://…" />}
+                  </form.AppField>
+                  <form.SubmitButton disabled={createSource.isPending}>Créer</form.SubmitButton>
+                </form.Form>
+              </form.AppForm>
             </DialogContent>
           </Dialog>
           <Button onClick={() => syncAll.mutate()} disabled={syncAll.isPending || status?.syncing}>

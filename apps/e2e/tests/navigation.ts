@@ -13,3 +13,8 @@ export const open = async (page: Page, link: string, heading = link) => {
   await page.getByRole("link", { name: link }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
 };
+
+export const select = async (page: Page, label: string, option: string) => {
+  await page.getByLabel(label).click();
+  await page.getByRole("option", { name: option }).click();
+};

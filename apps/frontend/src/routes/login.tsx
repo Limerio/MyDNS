@@ -1,27 +1,25 @@
-import { useState } from "react";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Flame, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { useAppForm } from "@/components/form/useAppForm";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { BackgroundLayers } from "@/components/layout/Header";
 import { loginMutation } from "@/api/auth";
 import { ActivityChart, prefetchChart } from "@/lib/charts";
+import { loginSchema } from "@/lib/schemas";
 
 const prefetchDashboard = () => prefetchChart(ActivityChart);
 
 const LoginPage = () => {
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const login = useMutation(loginMutation);
-
-  const handleSubmit = (e: React.SubmitEvent) => {
-    e.preventDefault();
-    login.mutate({ username, password }, { onSuccess: () => void navigate({ to: "/" }) });
-  };
+  const form = useAppForm({
+    defaultValues: { username: "", password: "" },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: loginSchema },
+    onSubmit: ({ value }) => login.mutate(value, { onSuccess: () => void navigate({ to: "/" }) }),
+  });
 
   return (
     <div className="relative isolate flex min-h-screen w-full items-center justify-center px-4">
@@ -37,40 +35,30 @@ const LoginPage = () => {
           <p className="text-sm text-muted-foreground">Filtrage DNS pour homelab</p>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="username">Identifiant</Label>
-              <Input
-                id="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                autoComplete="username"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Mot de passe</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
+          <form.AppForm>
+            <form.Form className="space-y-4">
+              <form.AppField name="username">
+                {(field) => <field.TextField label="Identifiant" autoComplete="username" />}
+              </form.AppField>
+              <form.AppField name="password">
+                {(field) => (
+                  <field.PasswordField label="Mot de passe" autoComplete="current-password" />
+                )}
+              </form.AppField>
               <p role="alert" className="min-h-5 text-sm text-destructive">
                 {login.error?.message}
               </p>
-            </div>
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={login.isPending}
-              onMouseEnter={prefetchDashboard}
-              onFocus={prefetchDashboard}
-              onTouchStart={prefetchDashboard}
-            >
-              {login.isPending ? "Connexion…" : "Se connecter"}
-            </Button>
-          </form>
+              <form.SubmitButton
+                className="w-full"
+                disabled={login.isPending}
+                onMouseEnter={prefetchDashboard}
+                onFocus={prefetchDashboard}
+                onTouchStart={prefetchDashboard}
+              >
+                {login.isPending ? "Connexion…" : "Se connecter"}
+              </form.SubmitButton>
+            </form.Form>
+          </form.AppForm>
         </CardContent>
       </Card>
     </div>

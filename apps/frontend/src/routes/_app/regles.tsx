@@ -1,12 +1,12 @@
 import { useState } from "react";
-import type { PatternType, Rule, RuleType } from "@mydns/shared";
+import type { Rule } from "@mydns/shared";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
-import { OptionSelect } from "@/components/OptionSelect";
+import type * as z from "zod/mini";
+import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -21,6 +21,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
+import { ruleSchema } from "@/lib/schemas";
+
+const EMPTY_RULE: z.input<typeof ruleSchema> = {
+  type: "deny",
+  pattern: "",
+  patternType: "exact",
+  comment: "",
+};
 
 const RULE_TYPES = [
   { value: "deny", label: "Bloquer" },
@@ -32,13 +40,6 @@ const PATTERN_TYPES = [
   { value: "wildcard", label: "Wildcard (*.example.com)" },
   { value: "regex", label: "Regex" },
 ] as const;
-
-const detectPatternType = (pattern: string, selected: PatternType): PatternType => {
-  if (selected !== "exact") return selected;
-  if (pattern.startsWith("*.") || pattern.startsWith("/"))
-    return pattern.startsWith("/") ? "regex" : "wildcard";
-  return "exact";
-};
 
 const DeleteRuleButton = ({ rule }: { rule: Rule }) => {
   const [open, setOpen] = useState(false);
@@ -103,34 +104,27 @@ const Count = ({ rules }: { rules: unknown[] | undefined }) => {
 };
 
 const RulesPage = () => {
-  const [pattern, setPattern] = useState("");
-  const [comment, setComment] = useState("");
-  const [type, setType] = useState<RuleType>("deny");
-  const [patternType, setPatternType] = useState<PatternType>("exact");
-
   const { data: allowRules } = useQuery(rulesQuery("allow"));
   const { data: denyRules } = useQuery(rulesQuery("deny"));
 
   const createRule = useMutation(createRuleMutation);
 
-  const handleCreate = () => {
-    createRule.mutate(
-      {
-        type,
-        pattern,
-        patternType: detectPatternType(pattern, patternType),
-        comment: comment || null,
-        enabled: true,
-        priority: 0,
-      },
-      {
-        onSuccess: () => {
-          setPattern("");
-          setComment("");
+  const form = useAppForm({
+    defaultValues: EMPTY_RULE,
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: ruleSchema },
+    onSubmit: ({ value, formApi }) =>
+      createRule.mutate(
+        { ...ruleSchema.parse(value), enabled: true, priority: 0 },
+        {
+          onSuccess: () =>
+            formApi.reset(
+              { ...EMPTY_RULE, type: value.type, patternType: value.patternType },
+              { keepDefaultValues: true },
+            ),
         },
-      },
-    );
-  };
+      ),
+  });
 
   return (
     <div className="w-full space-y-6">
@@ -145,47 +139,32 @@ const RulesPage = () => {
           <CardTitle>Ajouter une règle</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-2">
-              <Label htmlFor="rule-type">Type</Label>
-              <OptionSelect
-                id="rule-type"
-                value={type}
-                options={RULE_TYPES}
-                onValueChange={setType}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rule-format">Format</Label>
-              <OptionSelect
-                id="rule-format"
-                value={patternType}
-                options={PATTERN_TYPES}
-                onValueChange={setPatternType}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rule-pattern">Domaine / motif</Label>
-              <Input
-                id="rule-pattern"
-                value={pattern}
-                onChange={(e) => setPattern(e.target.value)}
-                placeholder="ads.example.com ou /^ads\\./"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rule-comment">Commentaire</Label>
-              <Input
-                id="rule-comment"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Optionnel"
-              />
-            </div>
-          </div>
-          <Button className="mt-4" onClick={handleCreate} disabled={!pattern}>
-            <Plus className="size-4" /> Ajouter
-          </Button>
+          <form.AppForm>
+            <form.Form>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <form.AppField name="type">
+                  {(field) => <field.SelectField label="Type" options={RULE_TYPES} />}
+                </form.AppField>
+                <form.AppField name="patternType">
+                  {(field) => <field.SelectField label="Format" options={PATTERN_TYPES} />}
+                </form.AppField>
+                <form.AppField name="pattern">
+                  {(field) => (
+                    <field.TextField
+                      label="Domaine / motif"
+                      placeholder="ads.example.com ou /^ads\\./"
+                    />
+                  )}
+                </form.AppField>
+                <form.AppField name="comment">
+                  {(field) => <field.TextField label="Commentaire" placeholder="Optionnel" />}
+                </form.AppField>
+              </div>
+              <form.SubmitButton className="mt-4" disabled={createRule.isPending}>
+                <Plus className="size-4" /> Ajouter
+              </form.SubmitButton>
+            </form.Form>
+          </form.AppForm>
         </CardContent>
       </Card>
 

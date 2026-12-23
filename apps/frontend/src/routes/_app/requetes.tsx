@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
 import { OptionSelect } from "@/components/OptionSelect";
+import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,7 +15,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
@@ -41,7 +41,6 @@ const QueriesPage = () => {
   const [page, setPage] = useState(1);
   const [domain, setDomain] = useState("");
   const [action, setAction] = useState<QueryAction | "">("");
-  const [search, setSearch] = useState("");
   const parentRef = useRef<HTMLDivElement>(null);
 
   const { data, isPlaceholderData } = useQuery(queryLogQuery({ page, domain, action }));
@@ -57,10 +56,13 @@ const QueriesPage = () => {
   });
   useLayoutEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
-  const handleSearch = () => {
-    setDomain(search);
-    setPage(1);
-  };
+  const searchForm = useAppForm({
+    defaultValues: { domain: "" },
+    onSubmit: ({ value }) => {
+      setDomain(value.domain);
+      setPage(1);
+    },
+  });
 
   const purge = useMutation(purgeQueryLogMutation);
   const exportCsv = useMutation(exportQueryLogMutation);
@@ -111,19 +113,23 @@ const QueriesPage = () => {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <div className="flex min-w-0 gap-2">
-          <Input
-            aria-label="Filtrer par domaine"
-            placeholder="Filtrer par domaine…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-            className="w-64 min-w-0"
-          />
-          <Button variant="outline" onClick={handleSearch} aria-label="Rechercher">
-            <Search className="size-4" />
-          </Button>
-        </div>
+        <searchForm.AppForm>
+          <searchForm.Form className="flex min-w-0 gap-2">
+            <searchForm.AppField name="domain">
+              {(field) => (
+                <field.TextField
+                  label="Filtrer par domaine"
+                  hideLabel
+                  placeholder="Filtrer par domaine…"
+                  className="w-64 min-w-0"
+                />
+              )}
+            </searchForm.AppField>
+            <searchForm.SubmitButton variant="outline" aria-label="Rechercher">
+              <Search className="size-4" />
+            </searchForm.SubmitButton>
+          </searchForm.Form>
+        </searchForm.AppForm>
         <OptionSelect
           aria-label="Filtrer par action"
           value={action || "all"}

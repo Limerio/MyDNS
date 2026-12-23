@@ -1,23 +1,51 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import type { Device } from "@mydns/shared";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Eye, Pencil } from "lucide-react";
+import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { devicesQuery, updateDeviceMutation } from "@/api/devices";
+import { aliasSchema } from "@/lib/schemas";
 import { formatDate, formatNumber } from "@/lib/utils";
+
+const ALIAS_FORM_ID = "device-alias";
+
+interface AliasFormProps {
+  device: Device;
+  onSave: (alias: string) => void;
+}
+
+const AliasForm = ({ device, onSave }: AliasFormProps) => {
+  const form = useAppForm({
+    defaultValues: { alias: device.alias ?? "" },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: aliasSchema },
+    onSubmit: ({ value }) => onSave(value.alias),
+  });
+
+  return (
+    <form.AppForm>
+      <form.Form id={ALIAS_FORM_ID}>
+        <form.AppField name="alias">
+          {(field) => <field.TextField label="Alias" hideLabel className="h-8 w-40" />}
+        </form.AppField>
+      </form.Form>
+    </form.AppForm>
+  );
+};
 
 const DevicesPage = () => {
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [alias, setAlias] = useState("");
 
   const { data: devices } = useQuery(devicesQuery);
   const updateDevice = useMutation(updateDeviceMutation);
 
-  const handleSave = (id: string) => {
+  const handleSave = (id: string, alias: string) => {
     updateDevice.mutate({ id, alias }, { onSuccess: () => setEditingId(null) });
   };
 
@@ -63,12 +91,7 @@ const DevicesPage = () => {
                   <td className="py-2 pr-4 font-mono break-all">{d.ip}</td>
                   <td className="py-2 pr-4">
                     {editingId === d._id ? (
-                      <Input
-                        aria-label="Alias"
-                        value={alias}
-                        onChange={(e) => setAlias(e.target.value)}
-                        className="h-8 w-40"
-                      />
+                      <AliasForm device={d} onSave={(alias) => handleSave(d._id, alias)} />
                     ) : (
                       (d.alias ?? <span className="text-muted-foreground">—</span>)
                     )}
@@ -91,18 +114,16 @@ const DevicesPage = () => {
                         </Link>
                       </Button>
                       {editingId === d._id ? (
-                        <Button size="sm" onClick={() => handleSave(d._id)}>
+                        <Button key="save" type="submit" form={ALIAS_FORM_ID} size="sm">
                           Sauver
                         </Button>
                       ) : (
                         <Button
+                          key="rename"
                           variant="ghost"
                           size="icon"
                           aria-label={`Renommer ${d.alias ?? d.ip}`}
-                          onClick={() => {
-                            setEditingId(d._id);
-                            setAlias(d.alias ?? "");
-                          }}
+                          onClick={() => setEditingId(d._id)}
                         >
                           <Pencil className="size-4" />
                         </Button>

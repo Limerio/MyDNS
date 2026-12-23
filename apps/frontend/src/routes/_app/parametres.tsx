@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { SettingsPatch } from "@mydns/shared";
+import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { OptionSelect } from "@/components/OptionSelect";
+import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
@@ -17,6 +18,7 @@ import {
   systemInfoQuery,
   updateSettingsMutation,
 } from "@/api/settings";
+import { passwordSchema, settingsSchema } from "@/lib/schemas";
 import { formatBytes, formatUptime } from "@/lib/utils";
 
 const BLOCK_RESPONSES = [
@@ -33,40 +35,45 @@ const SystemRow = ({ label, children }: { label: string; children: ReactNode }) 
   );
 };
 
-type SettingsDraft = Partial<Record<"upstreams" | "logRetentionDays" | "rateLimitPerIp", string>>;
-
 const SettingsPage = () => {
   const { data: settings } = useQuery(settingsQuery);
   const { data: system } = useQuery(systemInfoQuery);
 
-  const [draft, setDraft] = useState<SettingsDraft>({});
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-
   const updateSettings = useMutation(updateSettingsMutation);
-  const changePassword = useMutation({
-    ...changePasswordMutation,
-    onSuccess: () => {
-      setCurrentPassword("");
-      setNewPassword("");
-    },
-  });
+  const changePassword = useMutation(changePasswordMutation);
   const flushCache = useMutation(flushCacheMutation);
 
-  const handleSave = () => {
-    const data: SettingsPatch = {};
-    if (draft.upstreams !== undefined) {
-      data.upstreams = draft.upstreams
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
-    }
-    if (draft.logRetentionDays !== undefined) {
-      data.logRetentionDays = Number(draft.logRetentionDays);
-    }
-    if (draft.rateLimitPerIp !== undefined) data.rateLimitPerIp = Number(draft.rateLimitPerIp);
-    updateSettings.mutate(data, { onSuccess: () => setDraft({}) });
-  };
+  const settingsForm = useAppForm({
+    defaultValues: {
+      upstreams: settings?.upstreams.join(", ") ?? "",
+      logRetentionDays: String(settings?.logRetentionDays ?? ""),
+      rateLimitPerIp: String(settings?.rateLimitPerIp ?? ""),
+    },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: settingsSchema },
+    onSubmit: ({ value, formApi }) => {
+      const parsed = settingsSchema.parse(value);
+      const data: SettingsPatch = {};
+      if (formApi.getFieldMeta("upstreams")?.isDirty) {
+        data.upstreams = parsed.upstreams;
+      }
+      if (formApi.getFieldMeta("logRetentionDays")?.isDirty) {
+        data.logRetentionDays = parsed.logRetentionDays;
+      }
+      if (formApi.getFieldMeta("rateLimitPerIp")?.isDirty) {
+        data.rateLimitPerIp = parsed.rateLimitPerIp;
+      }
+      updateSettings.mutate(data, { onSuccess: () => formApi.reset() });
+    },
+  });
+
+  const passwordForm = useAppForm({
+    defaultValues: { currentPassword: "", newPassword: "" },
+    validationLogic: revalidateLogic(),
+    validators: { onDynamic: passwordSchema },
+    onSubmit: ({ value, formApi }) =>
+      changePassword.mutate(value, { onSuccess: () => formApi.reset() }),
+  });
 
   return (
     <div className="w-full space-y-6">
@@ -81,62 +88,61 @@ const SettingsPage = () => {
           <CardHeader>
             <CardTitle>DNS</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="upstreams">Serveurs upstream (séparés par virgule)</Label>
-              <Input
-                id="upstreams"
-                disabled={!settings}
-                value={draft.upstreams ?? settings?.upstreams.join(", ") ?? ""}
-                onChange={(e) => setDraft({ ...draft, upstreams: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="block-response">Réponse de blocage</Label>
-              <OptionSelect
-                id="block-response"
-                disabled={!settings}
-                value={settings?.blockResponse}
-                options={BLOCK_RESPONSES}
-                onValueChange={(blockResponse) => updateSettings.mutate({ blockResponse })}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <Label htmlFor="log-blocked-only">Logger uniquement les bloquées</Label>
-              <Switch
-                id="log-blocked-only"
-                disabled={!settings}
-                checked={settings?.logBlockedOnly ?? false}
-                onCheckedChange={(v) => updateSettings.mutate({ logBlockedOnly: v })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="log-retention-days">Rétention des logs (jours)</Label>
-              <Input
-                id="log-retention-days"
-                type="number"
-                disabled={!settings}
-                min={1}
-                max={365}
-                value={draft.logRetentionDays ?? settings?.logRetentionDays ?? ""}
-                onChange={(e) => setDraft({ ...draft, logRetentionDays: e.target.value })}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rate-limit">Rate limit (req/s par IP)</Label>
-              <Input
-                id="rate-limit"
-                type="number"
-                disabled={!settings}
-                min={10}
-                max={1000}
-                value={draft.rateLimitPerIp ?? settings?.rateLimitPerIp ?? ""}
-                onChange={(e) => setDraft({ ...draft, rateLimitPerIp: e.target.value })}
-              />
-            </div>
-            <Button onClick={handleSave} disabled={!settings}>
-              Sauvegarder
-            </Button>
+          <CardContent>
+            <settingsForm.AppForm>
+              <settingsForm.Form className="space-y-4">
+                <settingsForm.AppField name="upstreams">
+                  {(field) => (
+                    <field.TextField
+                      label="Serveurs upstream (séparés par virgule)"
+                      disabled={!settings}
+                    />
+                  )}
+                </settingsForm.AppField>
+                <div className="space-y-2">
+                  <Label htmlFor="block-response">Réponse de blocage</Label>
+                  <OptionSelect
+                    id="block-response"
+                    disabled={!settings}
+                    value={settings?.blockResponse}
+                    options={BLOCK_RESPONSES}
+                    onValueChange={(blockResponse) => updateSettings.mutate({ blockResponse })}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="log-blocked-only">Logger uniquement les bloquées</Label>
+                  <Switch
+                    id="log-blocked-only"
+                    disabled={!settings}
+                    checked={settings?.logBlockedOnly ?? false}
+                    onCheckedChange={(v) => updateSettings.mutate({ logBlockedOnly: v })}
+                  />
+                </div>
+                <settingsForm.AppField name="logRetentionDays">
+                  {(field) => (
+                    <field.NumberField
+                      label="Rétention des logs (jours)"
+                      min={1}
+                      max={365}
+                      disabled={!settings}
+                    />
+                  )}
+                </settingsForm.AppField>
+                <settingsForm.AppField name="rateLimitPerIp">
+                  {(field) => (
+                    <field.NumberField
+                      label="Rate limit (req/s par IP)"
+                      min={10}
+                      max={1000}
+                      disabled={!settings}
+                    />
+                  )}
+                </settingsForm.AppField>
+                <settingsForm.SubmitButton disabled={!settings || updateSettings.isPending}>
+                  Sauvegarder
+                </settingsForm.SubmitButton>
+              </settingsForm.Form>
+            </settingsForm.AppForm>
           </CardContent>
         </Card>
 
@@ -173,30 +179,26 @@ const SettingsPage = () => {
           <CardTitle>Sécurité</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 max-w-md">
-          <div className="space-y-2">
-            <Label htmlFor="current-password">Mot de passe actuel</Label>
-            <Input
-              id="current-password"
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="new-password">Nouveau mot de passe</Label>
-            <Input
-              id="new-password"
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-            />
-          </div>
-          <Button
-            onClick={() => changePassword.mutate({ currentPassword, newPassword })}
-            disabled={!currentPassword || newPassword.length < 8}
-          >
-            Changer le mot de passe
-          </Button>
+          <passwordForm.AppForm>
+            <passwordForm.Form className="space-y-4">
+              <passwordForm.AppField name="currentPassword">
+                {(field) => (
+                  <field.PasswordField
+                    label="Mot de passe actuel"
+                    autoComplete="current-password"
+                  />
+                )}
+              </passwordForm.AppField>
+              <passwordForm.AppField name="newPassword">
+                {(field) => (
+                  <field.PasswordField label="Nouveau mot de passe" autoComplete="new-password" />
+                )}
+              </passwordForm.AppField>
+              <passwordForm.SubmitButton disabled={changePassword.isPending}>
+                Changer le mot de passe
+              </passwordForm.SubmitButton>
+            </passwordForm.Form>
+          </passwordForm.AppForm>
           <output className="block min-h-5 text-sm text-muted-foreground">
             {changePassword.isSuccess && "Mot de passe mis à jour"}
           </output>
