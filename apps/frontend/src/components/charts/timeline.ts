@@ -8,8 +8,8 @@ import { formatNumber } from "@/lib/utils";
 const DAY_MS = 86_400_000;
 
 export const SERIES = [
-  { field: "total", name: "Total", color: "var(--chart-1)" },
-  { field: "blocked", name: "Bloquées", color: "var(--chart-2)" },
+  { field: "total", name: "Total", color: "var(--muted-foreground)" },
+  { field: "blocked", name: "Bloquées", color: "var(--chart-1)" },
 ] as const;
 
 export interface TimelineRow {
@@ -57,15 +57,22 @@ export const hourAxis = (timeline: TimelinePoint[]) =>
   ({
     line: false,
     ticks: { format: hourFormatter(timeline), size: 0, padding: 8 },
-    tickLabels: { thin: { minGap: 16, priority: "ends" } },
+    tickLabels: { opacity: 1, thin: { minGap: 16, priority: "ends" } },
     motion: false,
   }) as const;
+
+const formatWholeCount = (count: number): string =>
+  Number.isInteger(count) ? formatNumber(count) : "";
 
 export const countScale = {
   scale: scaleLinear,
   nice: true,
   grid: { stroke: "var(--border)", strokeOpacity: 1, strokeDasharray: "3 3" },
-  axis: { line: false, ticks: { count: 5, format: formatNumber, size: 0, padding: 8 } },
+  axis: {
+    line: false,
+    ticks: { count: 5, format: formatWholeCount, size: 0, padding: 8 },
+    tickLabels: { opacity: 1 },
+  },
 } as const;
 
 export const hoverByHour = (timeline: TimelinePoint[]) => {

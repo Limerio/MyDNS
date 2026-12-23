@@ -5,10 +5,13 @@ const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short",
   timeStyle: "medium",
 });
+const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
 
 export const formatNumber = (n: number): string => numberFormatter.format(n);
 
 export const formatDate = (iso: string): string => dateFormatter.format(new Date(iso));
+
+export const formatTime = (iso: string): string => timeFormatter.format(new Date(iso));
 
 export const formatUptime = (seconds: number): string => {
   const d = Math.floor(seconds / 86400);

@@ -1,7 +1,7 @@
 import type { ChartTextMeasurer, DomChartDefinition } from "@tanstack/charts";
 import { motion } from "@tanstack/charts/motion";
 import { Chart } from "@tanstack/charts/react/core";
-import type { TimelineRow } from "@/components/charts/timeline";
+import { SERIES, type TimelineRow } from "@/components/charts/timeline";
 import { easeOut } from "@/lib/motion";
 
 const renderer = motion({
@@ -19,18 +19,33 @@ const measureOnceForAllFonts: ChartTextMeasurer = (text, options) => {
   return { x, y, width, height: size };
 };
 
+const LEGEND_HEIGHT = 28;
+
 interface TimelineChartProps {
   definition: DomChartDefinition<TimelineRow, string, number>;
   height: number;
 }
 
 export const TimelineChart = ({ definition, height }: TimelineChartProps) => (
-  <Chart
-    renderer={renderer}
-    measureText={measureOnceForAllFonts}
-    definition={definition}
-    height={height}
-    ariaLabel="Requêtes DNS par heure, total et bloquées"
-    className="motion-reduce:animate-in motion-reduce:fade-in"
-  />
+  <>
+    <ul
+      className="flex items-start gap-4 text-xs text-muted-foreground"
+      style={{ height: LEGEND_HEIGHT }}
+    >
+      {SERIES.map(({ name, color }) => (
+        <li key={name} className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+          {name}
+        </li>
+      ))}
+    </ul>
+    <Chart
+      renderer={renderer}
+      measureText={measureOnceForAllFonts}
+      definition={definition}
+      height={height - LEGEND_HEIGHT}
+      ariaLabel="Requêtes DNS par heure, total et bloquées"
+      className="motion-reduce:animate-in motion-reduce:fade-in"
+    />
+  </>
 );

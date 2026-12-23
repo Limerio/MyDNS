@@ -1,28 +1,53 @@
 import { useLiveStore } from "@/stores/live";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { ActionBadge } from "@/components/queries/ActionBadge";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatTime } from "@/lib/utils";
 
 export const QueryFeed = () => {
   const queries = useLiveStore((s) => s.queries);
+  const connected = useLiveStore((s) => s.connected);
 
   return (
     <Card className="relative">
       <CardOverlay />
       <CardHeader>
-        <CardTitle>Flux en direct</CardTitle>
+        <CardTitle>
+          <h2>Flux en direct</h2>
+        </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-80 space-y-2 overflow-y-auto font-mono text-xs">
+        <div className="h-80 divide-y divide-border/30 overflow-y-auto text-sm">
           {queries.length === 0 && (
-            <p className="text-muted-foreground">En attente de requêtes DNS…</p>
+            <p className="text-muted-foreground">
+              {connected
+                ? "En attente de requêtes. Elles s'affichent ici dès qu'un appareil utilise MyDNS comme serveur DNS."
+                : "Connexion au flux en direct…"}
+            </p>
           )}
           {queries.map((q) => (
-            <div key={q.id} className="flex items-center gap-2 border-b border-border/30 py-1.5">
-              <span className="shrink-0 text-muted-foreground">{formatDate(q.timestamp)}</span>
-              <ActionBadge action={q.action} />
-              <span className="truncate text-foreground">{q.domain}</span>
-              <span className="ml-auto shrink-0 text-muted-foreground">{q.clientIp}</span>
+            <div
+              key={q.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,3fr)_5rem_minmax(0,1fr)_4.5rem]"
+            >
+              <span className="truncate font-mono" title={q.domain}>
+                {q.domain}
+              </span>
+              <span className="justify-self-end sm:justify-self-start">
+                <ActionBadge action={q.action} />
+              </span>
+              <span
+                className="truncate text-xs text-muted-foreground sm:text-sm"
+                title={q.clientIp}
+              >
+                {q.clientIp}
+              </span>
+              <time
+                dateTime={q.timestamp}
+                title={formatDate(q.timestamp)}
+                className="text-right text-xs text-muted-foreground sm:text-sm"
+              >
+                {formatTime(q.timestamp)}
+              </time>
             </div>
           ))}
         </div>

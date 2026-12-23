@@ -43,5 +43,5 @@ const defineActivity = (timeline: TimelinePoint[]) => {
 };
 
 export const ActivityChart = ({ timeline }: { timeline: TimelinePoint[] }) => (
-  <TimelineChart definition={defineActivity(timeline)} height={280} />
+  <TimelineChart definition={defineActivity(timeline)} height={320} />
 );
