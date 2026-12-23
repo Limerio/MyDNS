@@ -1,46 +1,47 @@
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { areaY, defineChart, lineY } from "@tanstack/charts";
+import { d3Curve } from "@tanstack/charts/d3/shape";
+import { scalePoint } from "@tanstack/charts/scales/point";
+import { curveMonotoneX } from "d3-shape";
 import type { TimelinePoint } from "@mydns/shared";
+import { TimelineChart } from "@/components/charts/TimelineChart";
+import {
+  SERIES,
+  countScale,
+  hourAxis,
+  hoverByHour,
+  revealAfter,
+  toRows,
+} from "@/components/charts/timeline";
 
-export const ActivityChart = ({ timeline }: { timeline: TimelinePoint[] | undefined }) => {
-  const chartData =
-    timeline?.map((t) => ({
-      hour: new Date(t.hour).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-      total: t.total,
-      blocked: t.blocked,
-    })) ?? [];
+const SERIES_GAP_MS = 80;
 
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={chartData}>
-        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.72 0.1 78 / 0.15)" />
-        <XAxis dataKey="hour" tick={{ fontSize: 11 }} />
-        <YAxis tick={{ fontSize: 11 }} />
-        <Tooltip />
-        <Area
-          type="monotone"
-          dataKey="total"
-          stackId="1"
-          stroke="oklch(0.58 0.2 27)"
-          fill="oklch(0.58 0.2 27 / 0.3)"
-          name="Total"
-        />
-        <Area
-          type="monotone"
-          dataKey="blocked"
-          stackId="2"
-          stroke="oklch(0.72 0.1 78)"
-          fill="oklch(0.72 0.1 78 / 0.3)"
-          name="Bloquées"
-        />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
+const curve = d3Curve(curveMonotoneX);
+
+const defineActivity = (timeline: TimelinePoint[]) => {
+  const rows = toRows(timeline);
+  const layers = SERIES.map(({ name, color }, index) => ({
+    rows: rows.filter(({ series }) => series === name),
+    color,
+    shape: {
+      x: "hour",
+      z: "series",
+      curve,
+      motion: revealAfter(() => index * SERIES_GAP_MS),
+    } as const,
+  }));
+  return defineChart({
+    marks: layers.flatMap(({ rows: data, color, shape }) => [
+      areaY(data, { ...shape, y1: 0, y2: "value", fill: color, fillOpacity: 0.3 }),
+      lineY(data, { ...shape, y: "value", stroke: color, strokeWidth: 1.5 }),
+    ]),
+    scales: {
+      x: { scale: () => scalePoint(), axis: hourAxis(timeline) },
+      y: countScale,
+    },
+    ...hoverByHour(timeline),
+  });
 };
+
+export const ActivityChart = ({ timeline }: { timeline: TimelinePoint[] }) => (
+  <TimelineChart definition={defineActivity(timeline)} height={280} />
+);

@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 
 type Theme = "dark" | "light";
@@ -24,7 +25,14 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <ThemeContext.Provider
-      value={{ theme, toggle: () => setTheme((t) => (t === "dark" ? "light" : "dark")) }}
+      value={{
+        theme,
+        toggle: () => {
+          const flip = () => flushSync(() => setTheme((t) => (t === "dark" ? "light" : "dark")));
+          if ("startViewTransition" in document) document.startViewTransition(flip);
+          else flip();
+        },
+      }}
     >
       {children}
     </ThemeContext.Provider>

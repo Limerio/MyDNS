@@ -1,15 +1,16 @@
+import NumberFlow from "@number-flow/react";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
-import { formatNumber } from "@/lib/utils";
+import { ROLL_TIMING } from "@/lib/motion";
 import type { LucideIcon } from "lucide-react";
 
 interface StatCardProps {
   title: string;
-  value: string | number;
-  description?: string;
+  value: number;
+  detail?: { value: number; prefix?: string; suffix?: string };
   icon: LucideIcon;
 }
 
-export const StatCard = ({ title, value, description, icon: Icon }: StatCardProps) => {
+export const StatCard = ({ title, value, detail, icon: Icon }: StatCardProps) => {
   return (
     <Card className="relative">
       <CardOverlay />
@@ -19,9 +20,13 @@ export const StatCard = ({ title, value, description, icon: Icon }: StatCardProp
       </CardHeader>
       <CardContent>
         <div className="font-heading text-3xl font-bold">
-          {typeof value === "number" ? formatNumber(value) : value}
+          <NumberFlow value={value} locales="fr-FR" transformTiming={ROLL_TIMING} />
         </div>
-        {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
+        {detail && (
+          <p className="mt-1 text-xs text-muted-foreground">
+            <NumberFlow {...detail} locales="fr-FR" transformTiming={ROLL_TIMING} />
+          </p>
+        )}
       </CardContent>
     </Card>
   );

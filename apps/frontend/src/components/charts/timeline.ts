@@ -1,0 +1,88 @@
+import type { ChartMotionContext, ChartPoint } from "@tanstack/charts";
+import { scaleLinear } from "@tanstack/charts/scales/linear";
+import { tooltip } from "@tanstack/charts/tooltip";
+import type { TimelinePoint } from "@mydns/shared";
+import { REVEAL_MS, easeOut } from "@/lib/motion";
+import { formatNumber } from "@/lib/utils";
+
+const DAY_MS = 86_400_000;
+
+export const SERIES = [
+  { field: "total", name: "Total", color: "var(--chart-1)" },
+  { field: "blocked", name: "Bloquées", color: "var(--chart-2)" },
+] as const;
+
+export interface TimelineRow {
+  hour: string;
+  series: string;
+  color: string;
+  value: number;
+  position: number;
+}
+
+export const toRows = (timeline: TimelinePoint[]): TimelineRow[] =>
+  timeline.flatMap((point, index) =>
+    SERIES.map(({ field, name, color }) => ({
+      hour: point.hour,
+      series: name,
+      color,
+      value: point[field],
+      position: index / Math.max(1, timeline.length - 1),
+    })),
+  );
+
+const hourFormatter = (timeline: TimelinePoint[]): ((hour: string) => string) => {
+  const first = timeline.at(0);
+  const last = timeline.at(-1);
+  const severalDays =
+    first && last && new Date(last.hour).getTime() - new Date(first.hour).getTime() > DAY_MS;
+  const format = new Intl.DateTimeFormat(
+    "fr-FR",
+    severalDays ? { day: "2-digit", hour: "2-digit" } : { hour: "2-digit", minute: "2-digit" },
+  );
+  return (hour) => format.format(new Date(hour));
+};
+
+export const revealAfter =
+  (delay: (context: ChartMotionContext<TimelineRow>) => number) =>
+  (context: ChartMotionContext<TimelineRow>) =>
+    context.phase === "enter"
+      ? {
+          delay: delay(context),
+          transition: { type: "tween", duration: REVEAL_MS, easing: easeOut } as const,
+        }
+      : undefined;
+
+export const hourAxis = (timeline: TimelinePoint[]) =>
+  ({
+    line: false,
+    ticks: { format: hourFormatter(timeline), size: 0, padding: 8 },
+    tickLabels: { thin: { minGap: 16, priority: "ends" } },
+    motion: false,
+  }) as const;
+
+export const countScale = {
+  scale: scaleLinear,
+  nice: true,
+  grid: { stroke: "var(--border)", strokeOpacity: 1, strokeDasharray: "3 3" },
+  axis: { line: false, ticks: { count: 5, format: formatNumber, size: 0, padding: 8 } },
+} as const;
+
+export const hoverByHour = (timeline: TimelinePoint[]) => {
+  const formatHour = hourFormatter(timeline);
+  return {
+    focus: "group-x",
+    maxFocusDistance: Number.POSITIVE_INFINITY,
+    tooltip: {
+      use: tooltip,
+      motion: false,
+      content: (points: readonly ChartPoint<TimelineRow, string, number>[]) => ({
+        title: points[0] && formatHour(points[0].datum.hour),
+        rows: SERIES.flatMap(({ name, color }) => {
+          const point = points.find(({ datum }) => datum.series === name);
+          return point ? [{ label: name, value: formatNumber(point.datum.value), color }] : [];
+        }),
+      }),
+    },
+  } as const;
+};

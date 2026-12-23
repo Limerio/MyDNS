@@ -33,6 +33,9 @@
 }
 
 @theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   --font-sans: "Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-jp: "Shippori Mincho", "Shippori Mincho Fallback", ui-serif, Georgia, serif;
   --font-heading: var(--font-jp);
@@ -172,4 +175,22 @@
   h6 {
     font-family: var(--font-heading);
   }
+}
+
+.ts-chart-host {
+  color: var(--muted-foreground);
+  --ts-chart-tooltip-background: var(--popover);
+  --ts-chart-tooltip-color: var(--popover-foreground);
+  --ts-chart-tooltip-border: 1px solid var(--border);
+  --ts-chart-tooltip-shadow: var(--shadow-popover);
+  --ts-chart-tooltip-font: 500 0.75rem/1.4 var(--font-sans);
+}
+
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 250ms;
+  animation-timing-function: ease;
 }

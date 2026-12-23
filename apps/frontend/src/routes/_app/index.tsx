@@ -6,9 +6,9 @@ import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QueryFeed } from "@/components/dashboard/QueryFeed";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { RollingCount } from "@/components/ui/rolling-count";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { statsOverviewQuery, statsTimelineQuery, topBlockedQuery } from "@/api/stats";
-import { formatNumber } from "@/lib/utils";
 import { ActivityChart, prefetchChart } from "@/lib/charts";
 
 const DashboardPage = () => {
@@ -28,14 +28,14 @@ const DashboardPage = () => {
         <StatCard
           title="Bloquées (24h)"
           value={overview?.blockedQueries24h ?? 0}
-          description={`${overview?.blockedPercent ?? 0} % du trafic`}
+          detail={{ value: overview?.blockedPercent ?? 0, suffix: " % du trafic" }}
           icon={Ban}
         />
         <StatCard title="Clients actifs" value={overview?.activeClients24h ?? 0} icon={Users} />
         <StatCard
           title="Entrées blocklist"
           value={overview?.blocklistEntries ?? 0}
-          description={`Cache: ${overview?.cacheHitRate ?? 0} %`}
+          detail={{ value: overview?.cacheHitRate ?? 0, prefix: "Cache: ", suffix: " %" }}
           icon={HardDrive}
         />
       </div>
@@ -50,7 +50,7 @@ const DashboardPage = () => {
             <div className="h-70">
               <LoadErrorBoundary>
                 <Suspense fallback={null}>
-                  <ActivityChart timeline={timeline} />
+                  {timeline && <ActivityChart timeline={timeline} />}
                 </Suspense>
               </LoadErrorBoundary>
             </div>
@@ -69,13 +69,13 @@ const DashboardPage = () => {
           <div className="space-y-2">
             {!topBlocked && <SkeletonRows count={10} className="h-[37px]" />}
             {topBlocked?.length === 0 && <p className="text-muted-foreground">Aucune donnée</p>}
-            {topBlocked?.map((item) => (
+            {topBlocked?.map((item, i) => (
               <div
                 key={item.domain}
                 className="flex items-center justify-between border-b border-border/30 py-2 text-sm"
               >
                 <span className="truncate font-mono">{item.domain}</span>
-                <span className="text-muted-foreground">{formatNumber(item.count)}</span>
+                <RollingCount value={item.count} index={i} total={topBlocked.length} />
               </div>
             ))}
           </div>

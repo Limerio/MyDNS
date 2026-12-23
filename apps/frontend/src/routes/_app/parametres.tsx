@@ -7,6 +7,7 @@ import { RefreshCw } from "lucide-react";
 import { OptionSelect } from "@/components/OptionSelect";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
+import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
@@ -40,6 +41,7 @@ const SettingsPage = () => {
   const { data: system } = useQuery(systemInfoQuery);
 
   const updateSettings = useMutation(updateSettingsMutation);
+  const saveSettings = useMutation(updateSettingsMutation);
   const changePassword = useMutation(changePasswordMutation);
   const flushCache = useMutation(flushCacheMutation);
 
@@ -63,7 +65,7 @@ const SettingsPage = () => {
       if (formApi.getFieldMeta("rateLimitPerIp")?.isDirty) {
         data.rateLimitPerIp = parsed.rateLimitPerIp;
       }
-      updateSettings.mutate(data, { onSuccess: () => formApi.reset() });
+      saveSettings.mutate(data, { onSuccess: () => formApi.reset() });
     },
   });
 
@@ -138,8 +140,13 @@ const SettingsPage = () => {
                     />
                   )}
                 </settingsForm.AppField>
-                <settingsForm.SubmitButton disabled={!settings || updateSettings.isPending}>
-                  Sauvegarder
+                <settingsForm.SubmitButton disabled={!settings || saveSettings.isPending}>
+                  <ConfirmLabel
+                    succeededAt={saveSettings.isSuccess ? saveSettings.submittedAt : 0}
+                    done="Enregistré"
+                  >
+                    Sauvegarder
+                  </ConfirmLabel>
                 </settingsForm.SubmitButton>
               </settingsForm.Form>
             </settingsForm.AppForm>
@@ -167,7 +174,12 @@ const SettingsPage = () => {
               onClick={() => flushCache.mutate()}
               disabled={flushCache.isPending}
             >
-              <RefreshCw className="size-4" /> Vider le cache DNS
+              <ConfirmLabel
+                succeededAt={flushCache.isSuccess ? flushCache.submittedAt : 0}
+                done="Cache vidé"
+              >
+                <RefreshCw className="size-4" /> Vider le cache DNS
+              </ConfirmLabel>
             </Button>
           </CardContent>
         </Card>

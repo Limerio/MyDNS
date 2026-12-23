@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Row, Rows } from "@/components/ui/row-presence";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
@@ -85,18 +86,24 @@ const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
   <div className="space-y-2">
     {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
     {rules?.length === 0 && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
-    {rules?.map((r) => (
-      <div key={r._id} className="flex items-center justify-between border-b border-border/30 py-2">
-        <div>
-          <span className="font-mono text-sm">{r.pattern}</span>
-          {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline">{r.patternType}</Badge>
-          <DeleteRuleButton rule={r} />
-        </div>
-      </div>
-    ))}
+    {rules && (
+      <Rows className="-mb-2">
+        {rules.map((r) => (
+          <Row key={r._id} className="pb-2">
+            <div className="flex items-center justify-between border-b border-border/30 py-2">
+              <div>
+                <span className="font-mono text-sm">{r.pattern}</span>
+                {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline">{r.patternType}</Badge>
+                <DeleteRuleButton rule={r} />
+              </div>
+            </div>
+          </Row>
+        ))}
+      </Rows>
+    )}
   </div>
 );
 const Count = ({ rules }: { rules: unknown[] | undefined }) => {

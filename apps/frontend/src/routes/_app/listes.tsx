@@ -12,6 +12,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Row, Rows } from "@/components/ui/row-presence";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import {
   blocklistSourcesQuery,
@@ -111,38 +112,43 @@ const BlocklistsPage = () => {
         </CardHeader>
         <CardContent className="space-y-4">
           {!sources && <SkeletonRows count={2} className="h-[81px] border-b border-border/30" />}
-          {sources?.map((s) => (
-            <div
-              key={s._id}
-              className="flex flex-wrap items-center justify-between gap-4 border-b border-border/30 pb-4"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium">{s.name}</span>
-                  <Badge variant={STATUS_VARIANT[s.lastSyncStatus]}>{s.lastSyncStatus}</Badge>
-                </div>
-                <p className="text-xs text-muted-foreground font-mono truncate max-w-lg">{s.url}</p>
-                <p className="text-xs text-muted-foreground">
-                  {s.format} · {formatNumber(s.entryCount)} entrées
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <Switch
-                  aria-label={`Activer la liste ${s.name}`}
-                  checked={s.enabled}
-                  onCheckedChange={(v) => toggleSource.mutate({ id: s._id, enabled: v })}
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => deleteSource.mutate(s._id)}
-                  aria-label={`Supprimer la liste ${s.name}`}
-                >
-                  <Trash2 className="size-4 text-destructive" />
-                </Button>
-              </div>
-            </div>
-          ))}
+          {sources && (
+            <Rows className="-mb-4">
+              {sources.map((s) => (
+                <Row key={s._id} className="pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/30 pb-4">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium">{s.name}</span>
+                        <Badge variant={STATUS_VARIANT[s.lastSyncStatus]}>{s.lastSyncStatus}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground font-mono truncate max-w-lg">
+                        {s.url}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {s.format} · {formatNumber(s.entryCount)} entrées
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <Switch
+                        aria-label={`Activer la liste ${s.name}`}
+                        checked={s.enabled}
+                        onCheckedChange={(v) => toggleSource.mutate({ id: s._id, enabled: v })}
+                      />
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteSource.mutate(s._id)}
+                        aria-label={`Supprimer la liste ${s.name}`}
+                      >
+                        <Trash2 className="size-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                </Row>
+              ))}
+            </Rows>
+          )}
         </CardContent>
       </Card>
     </div>

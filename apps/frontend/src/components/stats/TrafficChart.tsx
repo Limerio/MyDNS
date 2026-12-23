@@ -1,39 +1,39 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { barY, defineChart, group } from "@tanstack/charts";
+import { scaleBand } from "@tanstack/charts/scales/band";
 import type { TimelinePoint } from "@mydns/shared";
+import { TimelineChart } from "@/components/charts/TimelineChart";
+import {
+  countScale,
+  hourAxis,
+  hoverByHour,
+  revealAfter,
+  toRows,
+} from "@/components/charts/timeline";
+import { waveDelay } from "@/lib/motion";
 
-interface TrafficChartProps {
-  timeline: TimelinePoint[] | undefined;
-  period: "24h" | "7d";
-}
+const reveal = revealAfter(({ datum }) => waveDelay(datum?.position ?? 0));
 
-export const TrafficChart = ({ timeline, period }: TrafficChartProps) => {
-  const chartData =
-    timeline?.map((t) => ({
-      label: new Date(t.hour).toLocaleString(
-        "fr-FR",
-        period === "7d"
-          ? { day: "2-digit", hour: "2-digit" }
-          : { hour: "2-digit", minute: "2-digit" },
-      ),
-      total: t.total,
-      blocked: t.blocked,
-    })) ?? [];
+const defineTraffic = (timeline: TimelinePoint[]) =>
+  defineChart({
+    marks: [
+      barY(toRows(timeline), {
+        x: "hour",
+        y: "value",
+        z: "series",
+        fill: (row) => row.color,
+        fillOpacity: 0.7,
+        layout: group(),
+        radius: { end: 4 },
+        motion: reveal,
+      }),
+    ],
+    scales: {
+      x: { scale: () => scaleBand().padding(0.2), axis: hourAxis(timeline) },
+      y: countScale,
+    },
+    ...hoverByHour(timeline),
+  });
 
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={chartData}>
-        <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.72 0.1 78 / 0.15)" />
-        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-        <YAxis tick={{ fontSize: 11 }} />
-        <Tooltip />
-        <Bar dataKey="total" fill="oklch(0.58 0.2 27 / 0.7)" name="Total" radius={[4, 4, 0, 0]} />
-        <Bar
-          dataKey="blocked"
-          fill="oklch(0.72 0.1 78 / 0.7)"
-          name="Bloquées"
-          radius={[4, 4, 0, 0]}
-        />
-      </BarChart>
-    </ResponsiveContainer>
-  );
-};
+export const TrafficChart = ({ timeline }: { timeline: TimelinePoint[] }) => (
+  <TimelineChart definition={defineTraffic(timeline)} height={320} />
+);

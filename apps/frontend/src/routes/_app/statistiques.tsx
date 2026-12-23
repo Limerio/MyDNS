@@ -1,9 +1,10 @@
 import { Suspense, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RollingCount } from "@/components/ui/rolling-count";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import {
   statsTimelineQuery,
@@ -11,7 +12,6 @@ import {
   topDomainsQuery,
   type StatsPeriod,
 } from "@/api/stats";
-import { formatNumber } from "@/lib/utils";
 import { prefetchChart, TrafficChart } from "@/lib/charts";
 
 const TOP_LIMIT = 15;
@@ -20,7 +20,10 @@ const TOP_LIST = "min-h-[calc(412px+1.5rem)] space-y-2";
 const StatsPage = () => {
   const [period, setPeriod] = useState<StatsPeriod>("24h");
 
-  const { data: timeline } = useQuery(statsTimelineQuery(period));
+  const { data: timeline } = useQuery({
+    ...statsTimelineQuery(period),
+    placeholderData: keepPreviousData,
+  });
   const { data: topDomains } = useQuery(topDomainsQuery(TOP_LIMIT));
   const { data: topClients } = useQuery(topClientsQuery(TOP_LIMIT));
 
@@ -46,7 +49,7 @@ const StatsPage = () => {
               <div className="h-80">
                 <LoadErrorBoundary>
                   <Suspense fallback={null}>
-                    <TrafficChart timeline={timeline} period={period} />
+                    {timeline && <TrafficChart timeline={timeline} />}
                   </Suspense>
                 </LoadErrorBoundary>
               </div>
@@ -67,7 +70,7 @@ const StatsPage = () => {
               <div key={d.domain} className="flex items-center gap-3 text-sm">
                 <span className="w-6 text-muted-foreground">{i + 1}</span>
                 <span className="flex-1 truncate font-mono">{d.domain}</span>
-                <span className="text-muted-foreground">{formatNumber(d.count)}</span>
+                <RollingCount value={d.count} index={i} total={topDomains.length} />
               </div>
             ))}
           </CardContent>
@@ -83,7 +86,7 @@ const StatsPage = () => {
               <div key={c.ip} className="flex items-center gap-3 text-sm">
                 <span className="w-6 text-muted-foreground">{i + 1}</span>
                 <span className="flex-1">{c.alias ?? c.ip}</span>
-                <span className="text-muted-foreground">{formatNumber(c.count)}</span>
+                <RollingCount value={c.count} index={i} total={topClients.length} />
               </div>
             ))}
           </CardContent>

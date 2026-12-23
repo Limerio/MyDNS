@@ -202,7 +202,7 @@ test("every page opens directly from its address", async ({ page }) => {
 
 test("a page's code is fetched when its link is hovered, not before", async ({ page }) => {
   await login(page, mydns.url);
-  await expect(page.locator(".recharts-surface").first()).toBeVisible();
+  await expect(page.locator(".ts-chart").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   const scripts: string[] = [];
   page.on("request", (request) => {
