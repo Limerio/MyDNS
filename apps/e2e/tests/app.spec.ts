@@ -43,6 +43,8 @@ test("login refuses a wrong password, then opens the dashboard", async ({ page }
   const refused = page.waitForResponse(/auth\/login/);
   await page.locator("button[type=submit]").click();
   expect((await refused).status()).toBe(401);
+  await expect(page.getByRole("alert")).toHaveText("Identifiants incorrects");
+  await expect(page.getByLabel("Identifiant")).toHaveValue("admin");
   await expect(page).toHaveURL(/\/login$/);
   expect(problems).toEqual([`401 ${mydns.url}/api/v1/auth/login`]);
   problems.length = 0;

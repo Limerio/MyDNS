@@ -1,4 +1,5 @@
 const TOKEN_KEY = "mydns_token";
+const LOGIN_PATH = "/api/v1/auth/login";
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
@@ -21,7 +22,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(path, { ...options, headers });
-  if (res.status === 401) {
+  // A refused login is an error for the form to show, not an expired session.
+  if (res.status === 401 && path !== LOGIN_PATH) {
     clearToken();
     window.location.href = "/login";
     throw new Error("Non autorisé");
@@ -36,7 +38,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const api = {
   login: (username: string, password: string) =>
     request<{ token: string; user: { _id: string; username: string; createdAt: string } }>(
-      "/api/v1/auth/login",
+      LOGIN_PATH,
       { method: "POST", body: JSON.stringify({ username, password }) },
     ),
   me: () => request<{ _id: string; username: string; createdAt: string }>("/api/v1/auth/me"),
