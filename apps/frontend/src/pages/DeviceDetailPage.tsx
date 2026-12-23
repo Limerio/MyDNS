@@ -13,7 +13,7 @@ import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { useScrollTop } from "@/lib/useScrollTop";
 import { prefetchOnIntent } from "@/pages/lazy";
 
-export function DeviceDetailPage() {
+export const DeviceDetailPage = () => {
   const { id } = useParams<{ id: string }>();
   const [page, setPage] = useState(1);
   const listRef = useRef<HTMLDivElement>(null);
@@ -33,24 +33,54 @@ export function DeviceDetailPage() {
   });
   useScrollTop(listRef, String(page), isPlaceholderData);
 
-  const blockedPercent = device?.queryCount ? Math.round((device.blockedCount / device.queryCount) * 100) : 0;
+  const blockedPercent = device?.queryCount
+    ? Math.round((device.blockedCount / device.queryCount) * 100)
+    : 0;
 
   return (
     <div className="w-full space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/appareils" {...prefetchOnIntent("/appareils")}><ArrowLeft className="size-4" /></Link>
+          <Link to="/appareils" {...prefetchOnIntent("/appareils")}>
+            <ArrowLeft className="size-4" />
+          </Link>
         </Button>
         <div>
-          <h1 className="flex min-h-9 items-center font-heading text-3xl font-bold">{device ? device.alias ?? device.ip : <Skeleton className="h-6 w-48" />}</h1>
+          <h1 className="flex min-h-9 items-center font-heading text-3xl font-bold">
+            {device ? (device.alias ?? device.ip) : <Skeleton className="h-6 w-48" />}
+          </h1>
           <p className="font-mono text-sm text-muted-foreground">{device?.ip ?? "—"}</p>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="relative"><CardOverlay /><CardContent className="pt-6"><p className="text-sm text-muted-foreground">Requêtes</p><p className="font-heading text-2xl font-bold">{device ? formatNumber(device.queryCount) : "—"}</p></CardContent></Card>
-        <Card className="relative"><CardOverlay /><CardContent className="pt-6"><p className="text-sm text-muted-foreground">Bloquées</p><p className="font-heading text-2xl font-bold">{device ? formatNumber(device.blockedCount) : "—"}</p></CardContent></Card>
-        <Card className="relative"><CardOverlay /><CardContent className="pt-6"><p className="text-sm text-muted-foreground">Taux blocage</p><p className="font-heading text-2xl font-bold">{device ? `${blockedPercent} %` : "—"}</p></CardContent></Card>
+        <Card className="relative">
+          <CardOverlay />
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">Requêtes</p>
+            <p className="font-heading text-2xl font-bold">
+              {device ? formatNumber(device.queryCount) : "—"}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="relative">
+          <CardOverlay />
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">Bloquées</p>
+            <p className="font-heading text-2xl font-bold">
+              {device ? formatNumber(device.blockedCount) : "—"}
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="relative">
+          <CardOverlay />
+          <CardContent className="pt-6">
+            <p className="text-sm text-muted-foreground">Taux blocage</p>
+            <p className="font-heading text-2xl font-bold">
+              {device ? `${blockedPercent} %` : "—"}
+            </p>
+          </CardContent>
+        </Card>
       </div>
 
       <Card className="relative">
@@ -59,7 +89,10 @@ export function DeviceDetailPage() {
           <CardTitle>Requêtes récentes</CardTitle>
         </CardHeader>
         <CardContent>
-          <div ref={listRef} className={cn("h-[520px] overflow-auto", isPlaceholderData && "opacity-60")}>
+          <div
+            ref={listRef}
+            className={cn("h-[520px] overflow-auto", isPlaceholderData && "opacity-60")}
+          >
             <table className="w-full min-w-[640px] table-fixed text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-muted-foreground">
@@ -72,14 +105,22 @@ export function DeviceDetailPage() {
               <tbody>
                 {queries?.items.map((q) => (
                   <tr key={q._id} className="border-b border-border/30">
-                    <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">{formatDate(q.timestamp)}</td>
+                    <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">
+                      {formatDate(q.timestamp)}
+                    </td>
                     <td className="py-2 pr-4 font-mono break-all">{q.domain}</td>
-                    <td className="py-2 pr-4"><ActionBadge action={q.action} /></td>
+                    <td className="py-2 pr-4">
+                      <ActionBadge action={q.action} />
+                    </td>
                     <td className="py-2">{q.responseTimeMs} ms</td>
                   </tr>
                 ))}
                 {queries?.items.length === 0 && (
-                  <tr><td colSpan={4} className="py-4 text-muted-foreground">Aucune requête</td></tr>
+                  <tr>
+                    <td colSpan={4} className="py-4 text-muted-foreground">
+                      Aucune requête
+                    </td>
+                  </tr>
                 )}
               </tbody>
             </table>
@@ -92,10 +133,12 @@ export function DeviceDetailPage() {
       {device && device.tags.length > 0 && (
         <div className="flex gap-2">
           {device.tags.map((tag) => (
-            <Badge key={tag} variant="outline">{tag}</Badge>
+            <Badge key={tag} variant="outline">
+              {tag}
+            </Badge>
           ))}
         </div>
       )}
     </div>
   );
-}
+};

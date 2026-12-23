@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { MyDns, PASSWORD } from "./server";
 
 const mydns = new MyDns();
-/** Under this, only the repainted glyphs of a value differ, not the position of its neighbours. */
 const MAX_SHIFT = 0.005;
 const API_DELAY_MS = 300;
 
@@ -19,7 +18,7 @@ declare global {
   }
 }
 
-async function prepare(page: Page) {
+const prepare = async (page: Page) => {
   const login = await page.request.post(`${mydns.url}/api/v1/auth/login`, {
     data: { username: "admin", password: PASSWORD },
   });
@@ -28,25 +27,36 @@ async function prepare(page: Page) {
     localStorage.setItem("mydns_token", value);
     window.layoutShift = 0;
     new PerformanceObserver((list) => {
-      // Shifts right after a click count too, so `hadRecentInput` is ignored.
-      for (const entry of list.getEntries()) window.layoutShift += (entry as PerformanceEntry & { value: number }).value;
+      for (const entry of list.getEntries())
+        window.layoutShift += (entry as PerformanceEntry & { value: number }).value;
     }).observe({ type: "layout-shift", buffered: true });
   }, token);
   await page.route("**/api/**", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, API_DELAY_MS));
     await route.continue().catch(() => {});
   });
-}
+};
 
 const shift = (page: Page) => page.evaluate(() => window.layoutShift);
 
-for (const [device, width, height] of [["mobile", 390, 844], ["desktop", 1440, 900]] as const) {
+for (const [device, width, height] of [
+  ["mobile", 390, 844],
+  ["desktop", 1440, 900],
+] as const) {
   test.describe(device, () => {
     test.use({ viewport: { width, height } });
 
     test("data arriving late moves nothing", async ({ page }) => {
       await prepare(page);
-      for (const path of ["/", "/requetes", "/statistiques", "/listes", "/regles", "/appareils", "/parametres"]) {
+      for (const path of [
+        "/",
+        "/requetes",
+        "/statistiques",
+        "/listes",
+        "/regles",
+        "/appareils",
+        "/parametres",
+      ]) {
         await page.goto(mydns.url + path);
         await page.locator("h1").waitFor();
         await page.waitForTimeout(API_DELAY_MS * 3);

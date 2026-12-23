@@ -1,7 +1,11 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-function Separator({ className, orientation = "horizontal", ...props }: React.ComponentProps<"div"> & { orientation?: "horizontal" | "vertical" }) {
+const Separator = ({
+  className,
+  orientation = "horizontal",
+  ...props
+}: React.ComponentProps<"div"> & { orientation?: "horizontal" | "vertical" }) => {
   return (
     <div
       className={cn(
@@ -12,6 +16,6 @@ function Separator({ className, orientation = "horizontal", ...props }: React.Co
       {...props}
     />
   );
-}
+};
 
 export { Separator };

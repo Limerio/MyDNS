@@ -2,7 +2,7 @@ import * as React from "react";
 import * as SwitchPrimitives from "@radix-ui/react-switch";
 import { cn } from "@/lib/utils";
 
-function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimitives.Root>) {
+const Switch = ({ className, ...props }: React.ComponentProps<typeof SwitchPrimitives.Root>) => {
   return (
     <SwitchPrimitives.Root
       className={cn(
@@ -14,6 +14,6 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
       <SwitchPrimitives.Thumb className="pointer-events-none block size-4 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0" />
     </SwitchPrimitives.Root>
   );
-}
+};
 
 export { Switch };

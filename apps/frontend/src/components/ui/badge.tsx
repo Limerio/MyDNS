@@ -7,7 +7,8 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-primary/40 bg-primary/15 text-primary shadow-[0_0_12px_oklch(0.58_0.2_27/0.25)]",
+        default:
+          "border-primary/40 bg-primary/15 text-primary shadow-[0_0_12px_oklch(0.58_0.2_27/0.25)]",
         secondary: "border-border bg-secondary text-secondary-foreground",
         outline: "border-accent/40 text-foreground",
         blocked: "border-destructive/40 bg-destructive/15 text-destructive",
@@ -19,8 +20,12 @@ const badgeVariants = cva(
   },
 );
 
-function Badge({ className, variant, ...props }: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+const Badge = ({
+  className,
+  variant,
+  ...props
+}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) => {
   return <span className={cn(badgeVariants({ variant }), className)} {...props} />;
-}
+};
 
 export { Badge, badgeVariants };

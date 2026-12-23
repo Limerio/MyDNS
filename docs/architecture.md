@@ -4,15 +4,15 @@ The backend is `apps/backend-rs`, the React app `apps/frontend`. `packages/share
 
 This backend replaced an earlier one written in Node, since removed. The comparisons with Node below explain what changes for an installation that comes from it.
 
-| Area | Ticket |
-|---|---|
+| Area                                         | Ticket |
+| -------------------------------------------- | ------ |
 | Storage operations, migrations, default data | RDNS-2 |
-| DNS engine | RDNS-3 |
-| Blocklists and rules | RDNS-4 |
-| Workers and live events | RDNS-5 |
-| REST API, auth, WebSocket, static files | RDNS-6 |
-| Pi packaging and benchmarks | RDNS-7 |
-| Validation on the Pi | RDNS-8 |
+| DNS engine                                   | RDNS-3 |
+| Blocklists and rules                         | RDNS-4 |
+| Workers and live events                      | RDNS-5 |
+| REST API, auth, WebSocket, static files      | RDNS-6 |
+| Pi packaging and benchmarks                  | RDNS-7 |
+| Validation on the Pi                         | RDNS-8 |
 
 ## Modules
 
@@ -26,25 +26,25 @@ This backend replaced an earlier one written in Node, since removed. The compari
               workers ----+-----------------> db    live events
 ```
 
-| Module | Owns | Must not |
-|---|---|---|
-| `config` | Every environment variable except `RUST_LOG`, parsed once into typed values | Be bypassed by reading the environment elsewhere |
-| `db` | The `Storage` trait and its three backends | Leak driver types to other modules |
-| `dns` | Listeners, wire format, cache, upstreams, rate limiting | Call `db`, or wait for anything except an upstream |
-| `filter` | Blocklist parsing, domain index, rules | Lock or do I/O during a lookup |
-| `blocklists` | Downloads, copies on disk, sync schedule | Replace the index before the new one is complete |
-| `workers` | Log writer, retention, devices, rollups | Use an unbounded queue |
-| `api` | HTTP and WebSocket | Contain SQL or DNS logic |
+| Module       | Owns                                                                        | Must not                                           |
+| ------------ | --------------------------------------------------------------------------- | -------------------------------------------------- |
+| `config`     | Every environment variable except `RUST_LOG`, parsed once into typed values | Be bypassed by reading the environment elsewhere   |
+| `db`         | The `Storage` trait and its three backends                                  | Leak driver types to other modules                 |
+| `dns`        | Listeners, wire format, cache, upstreams, rate limiting                     | Call `db`, or wait for anything except an upstream |
+| `filter`     | Blocklist parsing, domain index, rules                                      | Lock or do I/O during a lookup                     |
+| `blocklists` | Downloads, copies on disk, sync schedule                                    | Replace the index before the new one is complete   |
+| `workers`    | Log writer, retention, devices, rollups                                     | Use an unbounded queue                             |
+| `api`        | HTTP and WebSocket                                                          | Contain SQL or DNS logic                           |
 
 ## Storage
 
 `DB_BACKEND` selects one implementation of `db::Storage` at startup. The rest of the code holds an `Arc<dyn Storage>`. Dynamic dispatch costs nanoseconds against a database round trip, and it avoids a type parameter on every module.
 
-| Backend | Driver | Connection | Meant for |
-|---|---|---|---|
+| Backend            | Driver                     | Connection                    | Meant for                        |
+| ------------------ | -------------------------- | ----------------------------- | -------------------------------- |
 | `sqlite` (default) | `sqlx`, SQLite compiled in | `DATA_DIR/mydns.db`, WAL mode | A Pi 3B with nothing else to run |
-| `postgres` | `sqlx` | `DATABASE_URL` | An existing PostgreSQL server |
-| `mongodb` | `mongodb` | `MONGODB_URI` | Existing MyDNS data |
+| `postgres`         | `sqlx`                     | `DATABASE_URL`                | An existing PostgreSQL server    |
+| `mongodb`          | `mongodb`                  | `MONGODB_URI`                 | Existing MyDNS data              |
 
 Startup fails if the database does not answer. `connect` also applies the schema: SQL migrations from `apps/backend-rs/migrations` for SQLite and PostgreSQL, indexes for MongoDB. `db::seed` then adds the default settings, the default blocklists and the admin account when they are missing.
 
@@ -71,16 +71,16 @@ MongoDB 4.4.18 is the last release that runs on the Pi 3B's ARMv8.0 cores, so th
 
 It differs from the Node backend where that one gives wrong answers:
 
-| Case | Node | Rust |
-|---|---|---|
-| Transaction ID of a cached answer | The ID of the first query | The ID of the current query |
-| Types other than A, AAAA, CNAME, MX, TXT | Cached and logged as A | Kept apart, logged with their number |
-| TTL of a cached answer | Never decreases | Decreases with time |
-| Cache duration | At most 300 s, `cacheMaxTtl` has no effect | Lowest answer TTL, or SOA minimum when there is no answer, clamped between `cacheMinTtl` and `cacheMaxTtl` |
-| `SERVFAIL`, `REFUSED`, truncated answers | Cached up to 300 s | Not cached |
-| Truncated upstream answer | Passed on | Asked again over TCP |
-| Malformed query | No answer | `REFUSED` |
-| Domains in logs | Case of the query | Lower case |
+| Case                                     | Node                                       | Rust                                                                                                       |
+| ---------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| Transaction ID of a cached answer        | The ID of the first query                  | The ID of the current query                                                                                |
+| Types other than A, AAAA, CNAME, MX, TXT | Cached and logged as A                     | Kept apart, logged with their number                                                                       |
+| TTL of a cached answer                   | Never decreases                            | Decreases with time                                                                                        |
+| Cache duration                           | At most 300 s, `cacheMaxTtl` has no effect | Lowest answer TTL, or SOA minimum when there is no answer, clamped between `cacheMinTtl` and `cacheMaxTtl` |
+| `SERVFAIL`, `REFUSED`, truncated answers | Cached up to 300 s                         | Not cached                                                                                                 |
+| Truncated upstream answer                | Passed on                                  | Asked again over TCP                                                                                       |
+| Malformed query                          | No answer                                  | `REFUSED`                                                                                                  |
+| Domains in logs                          | Case of the query                          | Lower case                                                                                                 |
 
 An upstream is an IP address, with an optional port: `1.1.1.1`, `1.1.1.1:5353` or `[2606:4700:4700::1111]:53`. Host names are ignored with a warning. If every upstream fails the answer is `REFUSED`, as in the Node backend.
 
@@ -92,13 +92,13 @@ The domain index is one byte array holding every distinct domain once, plus an o
 
 Each source has a normalized copy in `DATA_DIR/blocklists/<id>.txt`, written while the list downloads. The index is built from these copies in a blocking task, then swapped in. This changes a few behaviours:
 
-| Case | Node | Rust |
-|---|---|---|
-| Start | Waits for every download | Uses the copies on disk, then downloads what is due |
-| Failed download | The source stops blocking | The previous copy stays in use |
-| Source disabled or deleted | Applies at the next sync | Applies at once |
-| Schedule | Every enabled source at 04:00 | `daily` and `weekly` sources at 04:00 local time, `manual` ones on request. New or failed ones are retried every 10 minutes |
-| Sync of one source | Syncs all of them | Syncs that one |
+| Case                       | Node                          | Rust                                                                                                                        |
+| -------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Start                      | Waits for every download      | Uses the copies on disk, then downloads what is due                                                                         |
+| Failed download            | The source stops blocking     | The previous copy stays in use                                                                                              |
+| Source disabled or deleted | Applies at the next sync      | Applies at once                                                                                                             |
+| Schedule                   | Every enabled source at 04:00 | `daily` and `weekly` sources at 04:00 local time, `manual` ones on request. New or failed ones are retried every 10 minutes |
+| Sync of one source         | Syncs all of them             | Syncs that one                                                                                                              |
 
 Rules are ordered by `priority`, highest first. At equal priority `allow` wins over `deny`. The UI always sends priority 0, so its rules behave as before. The Node backend stores the priority and ignores it. A regular expression that `regex` cannot compile, such as one with a lookahead, is skipped with a warning.
 
@@ -118,15 +118,15 @@ The 24 h overview, the timeline and the top lists still read the logs, which kee
 
 Where the Node backend answers 500, the Rust one gives a proper status:
 
-| Case | Node | Rust |
-|---|---|---|
-| Body that is not JSON | 500 | 400 |
-| Malformed ID | 500 | 404 |
-| Sync of an unknown source | 500 | 404 |
-| Sync while another one runs | 500 | 409 |
-| Domain filter that is not a valid regular expression | 500 | 400 |
-| `limit` that is not a number on the top lists | 500 | The default, 20 |
-| Unknown `GET` route under `/api` | The React app | 404 |
+| Case                                                 | Node          | Rust            |
+| ---------------------------------------------------- | ------------- | --------------- |
+| Body that is not JSON                                | 500           | 400             |
+| Malformed ID                                         | 500           | 404             |
+| Sync of an unknown source                            | 500           | 404             |
+| Sync while another one runs                          | 500           | 409             |
+| Domain filter that is not a valid regular expression | 500           | 400             |
+| `limit` that is not a number on the top lists        | 500           | The default, 20 |
+| Unknown `GET` route under `/api`                     | The React app | 404             |
 
 - Sessions are standard HS256 JWTs. Node signs its own format, so users log in again once after the switch. Password hashes stay valid.
 - The API allows 120 requests per minute and per client. Node puts every client without a proxy header in one shared bucket, Rust uses the address of the connection.
@@ -141,29 +141,29 @@ The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS
 
 This applies to the SQLite backend with default settings and the default blocklists, Steven Black and OISD Big. They held 309,051 distinct entries on 2026-12-21.
 
-| Part | Budget | Bound |
-|---|---|---|
-| Runtime, code, TLS, drivers | 15 MB | Fixed |
-| Domain index | 24 MB | 12 MB per index, and two exist during a reload. That leaves about 40 bytes per entry |
-| DNS cache | 10 MB | `cacheMaxEntries` (10,000), about 1 KB each |
-| SQLite page cache | 8 MB | 4 connections × 2 MB `cache_size` |
-| Query log queue | 2 MB | 4,096 entries. When full, drop the log entry, never delay the DNS answer |
-| Rate limiter and device maps | 2 MB | 4,096 clients each, idle ones evicted |
-| HTTP and WebSocket | 4 MB | Capped connections, a fixed-size broadcast buffer |
-| Headroom, fragmentation | 14 MB | |
-| **Total** | **79 MB** | |
+| Part                         | Budget    | Bound                                                                                |
+| ---------------------------- | --------- | ------------------------------------------------------------------------------------ |
+| Runtime, code, TLS, drivers  | 15 MB     | Fixed                                                                                |
+| Domain index                 | 24 MB     | 12 MB per index, and two exist during a reload. That leaves about 40 bytes per entry |
+| DNS cache                    | 10 MB     | `cacheMaxEntries` (10,000), about 1 KB each                                          |
+| SQLite page cache            | 8 MB      | 4 connections × 2 MB `cache_size`                                                    |
+| Query log queue              | 2 MB      | 4,096 entries. When full, drop the log entry, never delay the DNS answer             |
+| Rate limiter and device maps | 2 MB      | 4,096 clients each, idle ones evicted                                                |
+| HTTP and WebSocket           | 4 MB      | Capped connections, a fixed-size broadcast buffer                                    |
+| Headroom, fragmentation      | 14 MB     |                                                                                      |
+| **Total**                    | **79 MB** |                                                                                      |
 
 Blocklists are parsed as a stream. A downloaded list is never held in memory whole.
 
 ### Latency and CPU
 
-| Metric | Target |
-|---|---|
-| Cached or blocked answer, p99, from packet read to packet written | < 1 ms |
-| Overhead added to a forwarded query, p99, same measure without the upstream wait | < 1 ms |
-| Start to first DNS answer, with a blocklist snapshot on disk | < 5 s |
-| CPU when idle | < 2% of one core |
-| Blocklist rebuild | At most one core, with the latency targets still met |
+| Metric                                                                           | Target                                               |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Cached or blocked answer, p99, from packet read to packet written                | < 1 ms                                               |
+| Overhead added to a forwarded query, p99, same measure without the upstream wait | < 1 ms                                               |
+| Start to first DNS answer, with a blocklist snapshot on disk                     | < 5 s                                                |
+| CPU when idle                                                                    | < 2% of one core                                     |
+| Blocklist rebuild                                                                | At most one core, with the latency targets still met |
 
 These follow from the targets:
 
@@ -173,23 +173,23 @@ These follow from the targets:
 
 ## Crates
 
-| Need | Crate | Why |
-|---|---|---|
-| Async runtime | `tokio` | `axum`, `sqlx` and `mongodb` all need it |
-| HTTP | `axum` | Small layer over `hyper`, with WebSocket support |
-| SQLite and PostgreSQL | `sqlx` | One driver API and one migration tool for both, SQLite bundled. The `macros` feature is off, so builds need no live database |
-| MongoDB | `mongodb` | Official driver |
-| TLS | `rustls` with `aws-lc-rs` | No OpenSSL to cross-compile. The MongoDB driver requires `aws-lc-rs`, so `sqlx` uses it too rather than linking a second crypto library |
-| Logs | `tracing` | Structured fields, filtered with `RUST_LOG` |
-| Errors | `thiserror` | Typed errors per module |
-| Settings, upstreams, index and rules swapped live | `arc-swap` | Readers never lock |
-| Cache eviction | `lru` | Constant time, and the hot names stay |
-| Rule patterns | `regex` | Linear time on any input. No lookaround or backreferences, unlike JavaScript |
-| Downloads | `reqwest` | Streams the body, same `rustls` as the drivers |
-| Password hashes | `bcrypt` | Existing hashes stay valid |
-| Sessions | `jsonwebtoken` | Standard HS256 tokens |
-| Static files | `tower-http` | Types, ranges and path checks |
-| Local time of the schedule | `jiff` | Handles daylight saving time |
+| Need                                              | Crate                     | Why                                                                                                                                     |
+| ------------------------------------------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Async runtime                                     | `tokio`                   | `axum`, `sqlx` and `mongodb` all need it                                                                                                |
+| HTTP                                              | `axum`                    | Small layer over `hyper`, with WebSocket support                                                                                        |
+| SQLite and PostgreSQL                             | `sqlx`                    | One driver API and one migration tool for both, SQLite bundled. The `macros` feature is off, so builds need no live database            |
+| MongoDB                                           | `mongodb`                 | Official driver                                                                                                                         |
+| TLS                                               | `rustls` with `aws-lc-rs` | No OpenSSL to cross-compile. The MongoDB driver requires `aws-lc-rs`, so `sqlx` uses it too rather than linking a second crypto library |
+| Logs                                              | `tracing`                 | Structured fields, filtered with `RUST_LOG`                                                                                             |
+| Errors                                            | `thiserror`               | Typed errors per module                                                                                                                 |
+| Settings, upstreams, index and rules swapped live | `arc-swap`                | Readers never lock                                                                                                                      |
+| Cache eviction                                    | `lru`                     | Constant time, and the hot names stay                                                                                                   |
+| Rule patterns                                     | `regex`                   | Linear time on any input. No lookaround or backreferences, unlike JavaScript                                                            |
+| Downloads                                         | `reqwest`                 | Streams the body, same `rustls` as the drivers                                                                                          |
+| Password hashes                                   | `bcrypt`                  | Existing hashes stay valid                                                                                                              |
+| Sessions                                          | `jsonwebtoken`            | Standard HS256 tokens                                                                                                                   |
+| Static files                                      | `tower-http`              | Types, ranges and path checks                                                                                                           |
+| Local time of the schedule                        | `jiff`                    | Handles daylight saving time                                                                                                            |
 
 ## Configuration
 
@@ -210,3 +210,31 @@ pnpm manages both ecosystems, so contributors do not need `rustup`.
 - `pnpm run` and `pnpm exec` use the pinned toolchain. Calling `cargo` directly uses whatever is on your `PATH`.
 - To add a crate, run `pnpm add crate:<name>` in `apps/backend-rs`, with `--save-dev` if only the tests need it. Then run `pnpm exec cargo check` to put `Cargo.lock` back in cargo's order.
 - After editing `Cargo.toml` by hand, `pnpm exec cargo check` updates `Cargo.lock`, but only if pnpm has already downloaded every crate the change needs. If it fails with `no matching package named ...`, for example after enabling a feature, run `pnpm add crate:<name>@<version>` for the crate you edited: it downloads what is missing and keeps your features. `pnpm install` does not pick up the edit, and the `rust:*` scripts refuse an outdated `Cargo.lock`.
+
+### Linting and formatting
+
+- `pnpm lint` runs Oxlint with type-aware rules and type checking, both backed by `tsrs`. Nothing else checks types: `packages/shared` is emitted with `tsrs --noCheck`. The script builds `packages/shared` first, because the frontend reads its types from `dist`.
+- Oxlint has no built-in rule to ban comments, `switch` or non-arrow functions. `tools/oxlint/plugin.mjs` provides them. Class methods are allowed.
+- `packages/shared` must not import Node modules.
+- `react/incompatible-library` is off for `QueriesPage.tsx`. The query log must stay virtualized, and React Compiler cannot memoize a component that uses TanStack Virtual. The page opts out with `"use no memo"`.
+- `pnpm format` runs oxfmt.
+
+## React Compiler
+
+React Compiler memoizes components at build time. `@vitejs/plugin-react` runs it through `oxc-transform-react`, the Rust port, without Babel. Its support is experimental. Set `compiler: { logDiagnostics: true }` in `vite.config.ts` to list the components it skips.
+
+`lazyNamed` in `src/pages/lazy.ts` opts out with `"use no memo"`. The compiler moves its `useState` initializer to module level, where the variables of `lazyNamed` do not exist, and every lazy page then fails to render. Nothing reports this at build time, so avoid components that read variables of an enclosing function, and run `pnpm test:e2e` after upgrading the compiler.
+
+## Web interface loading
+
+- `src/pages/lazy.ts` replaces `React.lazy` for pages and charts. `React.lazy` always suspends the first time, and React then keeps the fallback on screen for about 300 ms. `lazyNamed` renders code that has already been fetched at once.
+- Links fetch the code of their page when the user points at, focuses or touches them. A failed prefetch is not reported: rendering the page tries again, and `LoadErrorBoundary` shows the error, for example after a server upgrade.
+- `src/fonts-extended.ts` holds every subset of the heading font. Its 240 or so `@font-face` rules weigh far more than the rest of the styles, and the interface itself only needs the Latin subset.
+
+## Layout stability
+
+`apps/e2e/tests/layout-shift.spec.ts` checks that late data moves nothing on any page.
+
+- Skeleton rows must have the height of the real ones. In `QueriesPage.tsx`, `ROW_HEIGHT` and `ROW_CLASS` must match: two lines per query on a phone, one from the `md` breakpoint.
+- `SwapText` reserves the width of its widest option, so switching text moves nothing around it.
+- Live queries carry an `id`, so the feed keeps its scroll position as newer ones arrive.

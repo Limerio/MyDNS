@@ -10,20 +10,20 @@ The Node backend has since been removed, so its columns are a historical record:
 
 "Default lists" are Steven Black and OISD Big, 309,000 entries. "Without wildcards" is Steven Black alone.
 
-| | Node, default lists | Rust, default lists | Node, without wildcards | Rust, without wildcards |
-|---|---:|---:|---:|---:|
-| Memory, idle | 107 MB | 16 MB | 89 MB | 11 MB |
-| Memory, 1,000 queries/s for a minute | 130 MB | 25 MB | 96 MB | 16 MB |
-| Memory, highest of the whole run | 190 MB | 28 MB | 134 MB | 23 MB |
-| MongoDB on top, at the end | 512 MB | none | 672 MB | none |
-| CPU at 1,000 queries/s, share of a core | 106%, 35% answered | 5% | 34% | 5% |
-| Restart to first blocked answer | 878 ms | 102 ms | 395 ms | 79 ms |
-| Cached, flat out | 257/s | 524,325/s | 18,728/s | 526,468/s |
-| Blocked, flat out | 18,056/s | 536,049/s | 18,001/s | 525,902/s |
-| Forwarded, flat out | 221/s | 180,503/s | 11,574/s | 183,073/s |
-| CPU per cached query | 4,347 µs | 3.4 µs | 57 µs | 3.5 µs |
-| p99 at 100 queries/s, cached | 92.8 ms | 0.4 ms | 0.7 ms | 0.6 ms |
-| Highest rate with no loss | 250/s | 200,000/s, the highest tested | 10,000/s | 200,000/s, the highest tested |
+|                                         | Node, default lists |           Rust, default lists | Node, without wildcards |       Rust, without wildcards |
+| --------------------------------------- | ------------------: | ----------------------------: | ----------------------: | ----------------------------: |
+| Memory, idle                            |              107 MB |                         16 MB |                   89 MB |                         11 MB |
+| Memory, 1,000 queries/s for a minute    |              130 MB |                         25 MB |                   96 MB |                         16 MB |
+| Memory, highest of the whole run        |              190 MB |                         28 MB |                  134 MB |                         23 MB |
+| MongoDB on top, at the end              |              512 MB |                          none |                  672 MB |                          none |
+| CPU at 1,000 queries/s, share of a core |  106%, 35% answered |                            5% |                     34% |                            5% |
+| Restart to first blocked answer         |              878 ms |                        102 ms |                  395 ms |                         79 ms |
+| Cached, flat out                        |               257/s |                     524,325/s |                18,728/s |                     526,468/s |
+| Blocked, flat out                       |            18,056/s |                     536,049/s |                18,001/s |                     525,902/s |
+| Forwarded, flat out                     |               221/s |                     180,503/s |                11,574/s |                     183,073/s |
+| CPU per cached query                    |            4,347 µs |                        3.4 µs |                   57 µs |                        3.5 µs |
+| p99 at 100 queries/s, cached            |             92.8 ms |                        0.4 ms |                  0.7 ms |                        0.6 ms |
+| Highest rate with no loss               |               250/s | 200,000/s, the highest tested |                10,000/s | 200,000/s, the highest tested |
 
 Rust with MongoDB instead of SQLite performs about the same: 16 MB idle, 23 MB at most, 469,089 cached queries per second.
 
@@ -38,12 +38,12 @@ Rust with MongoDB instead of SQLite performs about the same: 16 MB idle, 23 MB a
 
 ## Budget from RDNS-1
 
-| Target | Measured here |
-|---|---|
-| Under 80 MB resident with the default lists | 16 MB idle, 28 MB at most |
+| Target                                        | Measured here                           |
+| --------------------------------------------- | --------------------------------------- |
+| Under 80 MB resident with the default lists   | 16 MB idle, 28 MB at most               |
 | p99 under 1 ms for cached and blocked answers | 0.4 ms and 0.2 ms, seen from the client |
-| Under 5 s from start to first answer | 102 ms |
-| Under 2% of a core when idle | 0.00% |
+| Under 5 s from start to first answer          | 102 ms                                  |
+| Under 2% of a core when idle                  | 0.00%                                   |
 
 The memory figure should carry over to a Pi. The others depend on its processor and SD card.
 

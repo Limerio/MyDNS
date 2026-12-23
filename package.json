@@ -1,10 +1,7 @@
 {
   "name": "mydns",
   "private": true,
-  "packageManager": "pnpm@12.23.0",
-  "engines": {
-    "node": ">=20"
-  },
+  "type": "module",
   "scripts": {
     "dev": "DATA_DIR=${DATA_DIR:-./data} DNS_PORT=${DNS_PORT:-5300} cargo run --locked --bin mydns",
     "dev:frontend": "pnpm --filter @mydns/frontend run dev",
@@ -12,7 +9,10 @@
     "build": "pnpm run build:shared && pnpm --filter @mydns/frontend run build",
     "build:shared": "pnpm --filter @mydns/shared run build",
     "start": "DATA_DIR=${DATA_DIR:-./data} DNS_PORT=${DNS_PORT:-5300} cargo run --release --locked --bin mydns",
-    "typecheck": "pnpm run build:shared && pnpm --filter @mydns/frontend run typecheck",
+    "lint": "pnpm run build:shared && oxlint",
+    "lint:fix": "pnpm run build:shared && oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "build:pi": "./scripts/build-pi.sh",
     "bench": "node bench/run.mjs",
     "rust:build": "cargo build --release --locked",
@@ -24,6 +24,12 @@
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
-    "typescript": "^5.8.3"
-  }
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
+    "tsrs": "^7.1.0"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@12.23.0"
 }

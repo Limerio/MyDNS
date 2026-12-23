@@ -6,15 +6,15 @@ import { useTheme } from "@/components/ThemeProvider";
 import { useLiveStore } from "@/stores/live";
 import { cn } from "@/lib/utils";
 
-export function BackgroundLayers() {
+export const BackgroundLayers = () => {
   return (
     <>
       <div className="fixed inset-0 -z-40 bg-background" aria-hidden />
-      {/* Dark mode layers */}
       <div
         className="fixed inset-0 -z-30 hidden dark:block"
         style={{
-          background: "linear-gradient(168deg, oklch(0.09 0.08 292), oklch(0.11 0.09 288) 42%, oklch(0.06 0.055 305))",
+          background:
+            "linear-gradient(168deg, oklch(0.09 0.08 292), oklch(0.11 0.09 288) 42%, oklch(0.06 0.055 305))",
         }}
         aria-hidden
       />
@@ -33,11 +33,11 @@ export function BackgroundLayers() {
         }}
         aria-hidden
       />
-      {/* Light mode layers */}
       <div
         className="fixed inset-0 -z-30 dark:hidden"
         style={{
-          background: "linear-gradient(168deg, oklch(0.94 0.03 295), oklch(0.96 0.02 295) 50%, oklch(0.91 0.04 288))",
+          background:
+            "linear-gradient(168deg, oklch(0.94 0.03 295), oklch(0.96 0.02 295) 50%, oklch(0.91 0.04 288))",
         }}
         aria-hidden
       />
@@ -51,9 +51,9 @@ export function BackgroundLayers() {
       />
     </>
   );
-}
+};
 
-export function Header() {
+export const Header = () => {
   const { theme, toggle } = useTheme();
   const connected = useLiveStore((s) => s.connected);
 
@@ -68,9 +68,17 @@ export function Header() {
         <div className="flex items-center gap-2 sm:gap-4">
           <div className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground sm:text-sm">
             <span
-              className={cn("size-2 rounded-full", connected ? "bg-green-500 shadow-[0_0_8px_oklch(0.7_0.2_145/0.6)]" : "bg-muted-foreground")}
+              className={cn(
+                "size-2 rounded-full",
+                connected
+                  ? "bg-green-500 shadow-[0_0_8px_oklch(0.7_0.2_145/0.6)]"
+                  : "bg-muted-foreground",
+              )}
             />
-            <SwapText value={connected ? "Temps réel actif" : "Hors ligne"} options={["Temps réel actif", "Hors ligne"]} />
+            <SwapText
+              value={connected ? "Temps réel actif" : "Hors ligne"}
+              options={["Temps réel actif", "Hors ligne"]}
+            />
           </div>
           <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème">
             {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
@@ -79,4 +87,4 @@ export function Header() {
       </div>
     </header>
   );
-}
+};

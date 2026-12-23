@@ -13,6 +13,6 @@ const variants: Record<QueryAction, "allowed" | "blocked" | "cached"> = {
   cached: "cached",
 };
 
-export function ActionBadge({ action }: { action: QueryAction }) {
+export const ActionBadge = ({ action }: { action: QueryAction }) => {
   return <Badge variant={variants[action]}>{labels[action]}</Badge>;
-}
+};

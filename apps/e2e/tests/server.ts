@@ -15,7 +15,7 @@ const binary = process.env.MYDNS_BIN ?? join(root, "target/debug/mydns");
 
 export const PASSWORD = "e2e-password";
 
-async function startUpstream(): Promise<Socket> {
+const startUpstream = async (): Promise<Socket> => {
   const socket = createSocket("udp4");
   socket.on("message", (message, peer) => {
     const query = dnsPacket.decode(message);
@@ -31,9 +31,9 @@ async function startUpstream(): Promise<Socket> {
   socket.bind(0, "127.0.0.1");
   await once(socket, "listening");
   return socket;
-}
+};
 
-async function startLists(): Promise<HttpServer> {
+const startLists = async (): Promise<HttpServer> => {
   const lists: Record<string, string> = {
     "/hosts": "0.0.0.0 ads.example\n0.0.0.0 tracker.example\n",
     "/casinos": "*.casino.example\n",
@@ -42,7 +42,7 @@ async function startLists(): Promise<HttpServer> {
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   return server;
-}
+};
 
 export class MyDns {
   url = "";
@@ -97,7 +97,8 @@ export class MyDns {
         if (/http server listening addr=\S+\n/.test(logs)) resolve();
       });
     });
-    const port = (name: string) => Number(logs.match(new RegExp(`${name} server listening addr=\\S+:(\\d+)`))![1]);
+    const port = (name: string) =>
+      Number(logs.match(new RegExp(`${name} server listening addr=\\S+:(\\d+)`))![1]);
     this.dnsPort = port("dns");
     this.url = `http://127.0.0.1:${port("http")}`;
   }

@@ -10,10 +10,22 @@ import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import { ActivityChart } from "@/pages/lazy";
 
-export function DashboardPage() {
-  const { data: overview } = useQuery({ queryKey: ["stats-overview"], queryFn: api.statsOverview, refetchInterval: 30000 });
-  const { data: timeline } = useQuery({ queryKey: ["stats-timeline"], queryFn: () => api.statsTimeline("24h"), refetchInterval: 60000 });
-  const { data: topBlocked } = useQuery({ queryKey: ["top-blocked"], queryFn: () => api.topBlocked(10), refetchInterval: 60000 });
+export const DashboardPage = () => {
+  const { data: overview } = useQuery({
+    queryKey: ["stats-overview"],
+    queryFn: api.statsOverview,
+    refetchInterval: 30000,
+  });
+  const { data: timeline } = useQuery({
+    queryKey: ["stats-timeline"],
+    queryFn: () => api.statsTimeline("24h"),
+    refetchInterval: 60000,
+  });
+  const { data: topBlocked } = useQuery({
+    queryKey: ["top-blocked"],
+    queryFn: () => api.topBlocked(10),
+    refetchInterval: 60000,
+  });
 
   return (
     <div className="w-full space-y-6">
@@ -24,9 +36,19 @@ export function DashboardPage() {
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard title="Requêtes (24h)" value={overview?.totalQueries24h ?? 0} icon={Activity} />
-        <StatCard title="Bloquées (24h)" value={overview?.blockedQueries24h ?? 0} description={`${overview?.blockedPercent ?? 0} % du trafic`} icon={Ban} />
+        <StatCard
+          title="Bloquées (24h)"
+          value={overview?.blockedQueries24h ?? 0}
+          description={`${overview?.blockedPercent ?? 0} % du trafic`}
+          icon={Ban}
+        />
         <StatCard title="Clients actifs" value={overview?.activeClients24h ?? 0} icon={Users} />
-        <StatCard title="Entrées blocklist" value={overview?.blocklistEntries ?? 0} description={`Cache: ${overview?.cacheHitRate ?? 0} %`} icon={HardDrive} />
+        <StatCard
+          title="Entrées blocklist"
+          value={overview?.blocklistEntries ?? 0}
+          description={`Cache: ${overview?.cacheHitRate ?? 0} %`}
+          icon={HardDrive}
+        />
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
@@ -59,7 +81,10 @@ export function DashboardPage() {
             {!topBlocked && <SkeletonRows count={10} className="h-[37px]" />}
             {topBlocked?.length === 0 && <p className="text-muted-foreground">Aucune donnée</p>}
             {topBlocked?.map((item) => (
-              <div key={item.domain} className="flex items-center justify-between border-b border-border/30 py-2 text-sm">
+              <div
+                key={item.domain}
+                className="flex items-center justify-between border-b border-border/30 py-2 text-sm"
+              >
                 <span className="truncate font-mono">{item.domain}</span>
                 <span className="text-muted-foreground">{formatNumber(item.count)}</span>
               </div>
@@ -69,4 +94,4 @@ export function DashboardPage() {
       </Card>
     </div>
   );
-}
+};

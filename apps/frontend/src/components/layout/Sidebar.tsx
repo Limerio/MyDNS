@@ -28,16 +28,16 @@ const links: { to: PagePath; label: string; icon: LucideIcon }[] = [
   { to: "/parametres", label: "Paramètres", icon: Settings },
 ];
 
-function NavTitle() {
+const NavTitle = () => {
   return (
     <span className="mb-4 flex shrink-0 items-center gap-2 px-3 py-2">
       <Flame className="size-5 text-primary" />
       <span className="font-heading text-sm font-bold text-sidebar-foreground">Navigation</span>
     </span>
   );
-}
+};
 
-function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+const NavLinks = ({ onNavigate }: { onNavigate?: () => void }) => {
   return (
     <nav className="flex flex-1 flex-col gap-1">
       {links.map(({ to, label, icon: Icon }) => (
@@ -62,19 +62,18 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
       ))}
     </nav>
   );
-}
+};
 
-export function Sidebar() {
+export const Sidebar = () => {
   return (
     <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 flex-col gap-1 self-stretch border-r border-sidebar-border bg-sidebar/80 p-4 backdrop-blur-md lg:flex">
       <NavTitle />
       <NavLinks />
     </aside>
   );
-}
+};
 
-/** The same links in a drawer, for screens too narrow for the sidebar. */
-export function MobileNav() {
+export const MobileNav = () => {
   const [open, setOpen] = useState(false);
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -89,10 +88,17 @@ export function MobileNav() {
           aria-describedby={undefined}
           className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none lg:hidden"
         >
-          <Dialog.Title><NavTitle /></Dialog.Title>
+          <Dialog.Title>
+            <NavTitle />
+          </Dialog.Title>
           <NavLinks onNavigate={() => setOpen(false)} />
           <Dialog.Close asChild>
-            <Button variant="ghost" size="icon" className="absolute top-3 right-3" aria-label="Fermer le menu">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute top-3 right-3"
+              aria-label="Fermer le menu"
+            >
               <X className="size-4" />
             </Button>
           </Dialog.Close>
@@ -100,4 +106,4 @@ export function MobileNav() {
       </Dialog.Portal>
     </Dialog.Root>
   );
-}
+};

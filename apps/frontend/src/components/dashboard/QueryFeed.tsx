@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { formatDate } from "@/lib/utils";
 
-export function QueryFeed() {
+export const QueryFeed = () => {
   const queries = useLiveStore((s) => s.queries);
 
   return (
@@ -29,4 +29,4 @@ export function QueryFeed() {
       </CardContent>
     </Card>
   );
-}
+};

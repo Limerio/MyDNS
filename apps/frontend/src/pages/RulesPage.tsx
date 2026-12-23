@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Rule } from "@mydns/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -10,25 +11,61 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 
-function detectPatternType(pattern: string, selected: "exact" | "wildcard" | "regex"): "exact" | "wildcard" | "regex" {
+const detectPatternType = (
+  pattern: string,
+  selected: "exact" | "wildcard" | "regex",
+): "exact" | "wildcard" | "regex" => {
   if (selected !== "exact") return selected;
-  if (pattern.startsWith("*.") || pattern.startsWith("/")) return pattern.startsWith("/") ? "regex" : "wildcard";
+  if (pattern.startsWith("*.") || pattern.startsWith("/"))
+    return pattern.startsWith("/") ? "regex" : "wildcard";
   return "exact";
+};
+
+interface RuleListProps {
+  rules: Rule[] | undefined;
+  emptyLabel: string;
+  onDelete: (id: string) => void;
 }
 
-function Count({ rules }: { rules: unknown[] | undefined }) {
+const RuleList = ({ rules, emptyLabel, onDelete }: RuleListProps) => (
+  <div className="space-y-2">
+    {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
+    {rules?.length === 0 && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
+    {rules?.map((r) => (
+      <div key={r._id} className="flex items-center justify-between border-b border-border/30 py-2">
+        <div>
+          <span className="font-mono text-sm">{r.pattern}</span>
+          {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
+        </div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline">{r.patternType}</Badge>
+          <Button variant="ghost" size="icon" onClick={() => onDelete(r._id)}>
+            <Trash2 className="size-4 text-destructive" />
+          </Button>
+        </div>
+      </div>
+    ))}
+  </div>
+);
+const Count = ({ rules }: { rules: unknown[] | undefined }) => {
   return <span className="ml-1 inline-block min-w-9 text-left">({rules?.length ?? "–"})</span>;
-}
+};
 
-export function RulesPage() {
+export const RulesPage = () => {
   const qc = useQueryClient();
   const [pattern, setPattern] = useState("");
   const [comment, setComment] = useState("");
   const [type, setType] = useState<"allow" | "deny">("deny");
   const [patternType, setPatternType] = useState<"exact" | "wildcard" | "regex">("exact");
 
-  const { data: allowRules } = useQuery({ queryKey: ["rules", "allow"], queryFn: () => api.rules("allow") });
-  const { data: denyRules } = useQuery({ queryKey: ["rules", "deny"], queryFn: () => api.rules("deny") });
+  const { data: allowRules } = useQuery({
+    queryKey: ["rules", "allow"],
+    queryFn: () => api.rules("allow"),
+  });
+  const { data: denyRules } = useQuery({
+    queryKey: ["rules", "deny"],
+    queryFn: () => api.rules("deny"),
+  });
 
   const createRule = useMutation({
     mutationFn: () =>
@@ -52,25 +89,6 @@ export function RulesPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["rules"] }),
   });
 
-  const RuleList = ({ rules, emptyLabel }: { rules: typeof allowRules; emptyLabel: string }) => (
-    <div className="space-y-2">
-      {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
-      {rules?.length === 0 && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
-      {rules?.map((r) => (
-        <div key={r._id} className="flex items-center justify-between border-b border-border/30 py-2">
-          <div>
-            <span className="font-mono text-sm">{r.pattern}</span>
-            {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
-          </div>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline">{r.patternType}</Badge>
-            <Button variant="ghost" size="icon" onClick={() => deleteRule.mutate(r._id)}><Trash2 className="size-4 text-destructive" /></Button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-
   return (
     <div className="w-full space-y-6">
       <div>
@@ -80,31 +98,53 @@ export function RulesPage() {
 
       <Card className="relative">
         <CardOverlay />
-        <CardHeader><CardTitle>Ajouter une règle</CardTitle></CardHeader>
+        <CardHeader>
+          <CardTitle>Ajouter une règle</CardTitle>
+        </CardHeader>
         <CardContent>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2">
-              <Label>Type</Label>
-              <select value={type} onChange={(e) => setType(e.target.value as "allow" | "deny")} className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm">
+              <Label htmlFor="rule-type">Type</Label>
+              <select
+                id="rule-type"
+                value={type}
+                onChange={(e) => setType(e.target.value as "allow" | "deny")}
+                className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
+              >
                 <option value="deny">Bloquer</option>
                 <option value="allow">Autoriser</option>
               </select>
             </div>
             <div className="space-y-2">
-              <Label>Format</Label>
-              <select value={patternType} onChange={(e) => setPatternType(e.target.value as "exact" | "wildcard" | "regex")} className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm">
+              <Label htmlFor="rule-format">Format</Label>
+              <select
+                id="rule-format"
+                value={patternType}
+                onChange={(e) => setPatternType(e.target.value as "exact" | "wildcard" | "regex")}
+                className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
+              >
                 <option value="exact">Exact</option>
                 <option value="wildcard">Wildcard (*.example.com)</option>
                 <option value="regex">Regex</option>
               </select>
             </div>
             <div className="space-y-2">
-              <Label>Domaine / motif</Label>
-              <Input value={pattern} onChange={(e) => setPattern(e.target.value)} placeholder="ads.example.com ou /^ads\\./" />
+              <Label htmlFor="rule-pattern">Domaine / motif</Label>
+              <Input
+                id="rule-pattern"
+                value={pattern}
+                onChange={(e) => setPattern(e.target.value)}
+                placeholder="ads.example.com ou /^ads\\./"
+              />
             </div>
             <div className="space-y-2">
-              <Label>Commentaire</Label>
-              <Input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Optionnel" />
+              <Label htmlFor="rule-comment">Commentaire</Label>
+              <Input
+                id="rule-comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Optionnel"
+              />
             </div>
           </div>
           <Button className="mt-4" onClick={() => createRule.mutate()} disabled={!pattern}>
@@ -115,16 +155,38 @@ export function RulesPage() {
 
       <Tabs defaultValue="deny">
         <TabsList>
-          <TabsTrigger value="deny">Blacklist <Count rules={denyRules} /></TabsTrigger>
-          <TabsTrigger value="allow">Whitelist <Count rules={allowRules} /></TabsTrigger>
+          <TabsTrigger value="deny">
+            Blacklist <Count rules={denyRules} />
+          </TabsTrigger>
+          <TabsTrigger value="allow">
+            Whitelist <Count rules={allowRules} />
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="deny">
-          <Card className="relative"><CardOverlay /><CardContent className="pt-6"><RuleList rules={denyRules} emptyLabel="Aucune règle de blocage" /></CardContent></Card>
+          <Card className="relative">
+            <CardOverlay />
+            <CardContent className="pt-6">
+              <RuleList
+                rules={denyRules}
+                onDelete={deleteRule.mutate}
+                emptyLabel="Aucune règle de blocage"
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
         <TabsContent value="allow">
-          <Card className="relative"><CardOverlay /><CardContent className="pt-6"><RuleList rules={allowRules} emptyLabel="Aucune règle d'autorisation" /></CardContent></Card>
+          <Card className="relative">
+            <CardOverlay />
+            <CardContent className="pt-6">
+              <RuleList
+                rules={allowRules}
+                onDelete={deleteRule.mutate}
+                emptyLabel="Aucune règle d'autorisation"
+              />
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>
   );
-}
+};

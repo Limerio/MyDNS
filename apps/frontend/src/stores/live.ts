@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import type { LiveQueryEvent } from "@mydns/shared";
 
-/** `id` stays with the query as newer ones arrive, so the feed keeps its scroll position. */
 type LiveQuery = LiveQueryEvent["data"] & { id: number };
 
 let nextId = 0;
@@ -25,7 +24,7 @@ export const useLiveStore = create<LiveStore>((set) => ({
   clear: () => set({ queries: [] }),
 }));
 
-export function connectLiveWs(): () => void {
+export const connectLiveWs = (): (() => void) => {
   const token = localStorage.getItem("mydns_token");
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
   const qs = token ? `?token=${encodeURIComponent(token)}` : "";
@@ -42,7 +41,7 @@ export function connectLiveWs(): () => void {
       const data = JSON.parse(event.data as string);
       if (data.type === "query") useLiveStore.getState().push(data.data);
     } catch {
-      /* ignore */
+      return;
     }
   };
 
@@ -50,4 +49,4 @@ export function connectLiveWs(): () => void {
     clearTimeout(reconnectTimer);
     ws.close();
   };
-}
+};

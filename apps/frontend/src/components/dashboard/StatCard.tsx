@@ -9,7 +9,7 @@ interface StatCardProps {
   icon: LucideIcon;
 }
 
-export function StatCard({ title, value, description, icon: Icon }: StatCardProps) {
+export const StatCard = ({ title, value, description, icon: Icon }: StatCardProps) => {
   return (
     <Card className="relative">
       <CardOverlay />
@@ -18,9 +18,11 @@ export function StatCard({ title, value, description, icon: Icon }: StatCardProp
         <Icon className="size-4 text-primary" />
       </CardHeader>
       <CardContent>
-        <div className="font-heading text-3xl font-bold">{typeof value === "number" ? formatNumber(value) : value}</div>
+        <div className="font-heading text-3xl font-bold">
+          {typeof value === "number" ? formatNumber(value) : value}
+        </div>
         {description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}
       </CardContent>
     </Card>
   );
-}
+};

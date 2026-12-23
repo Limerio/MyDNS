@@ -1,19 +1,19 @@
 const TOKEN_KEY = "mydns_token";
 const LOGIN_PATH = "/api/v1/auth/login";
 
-export function getToken(): string | null {
+export const getToken = (): string | null => {
   return localStorage.getItem(TOKEN_KEY);
-}
+};
 
-export function setToken(token: string): void {
+export const setToken = (token: string): void => {
   localStorage.setItem(TOKEN_KEY, token);
-}
+};
 
-export function clearToken(): void {
+export const clearToken = (): void => {
   localStorage.removeItem(TOKEN_KEY);
-}
+};
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+const request = async <T>(path: string, options: RequestInit = {}): Promise<T> => {
   const token = getToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -22,7 +22,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (token) headers.Authorization = `Bearer ${token}`;
 
   const res = await fetch(path, { ...options, headers });
-  // A refused login is an error for the form to show, not an expired session.
   if (res.status === 401 && path !== LOGIN_PATH) {
     clearToken();
     window.location.href = "/login";
@@ -33,7 +32,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     throw new Error(err.error ?? "Erreur serveur");
   }
   return res.json() as Promise<T>;
-}
+};
 
 export const api = {
   login: (username: string, password: string) =>
@@ -80,7 +79,8 @@ export const api = {
       URL.revokeObjectURL(url);
     });
   },
-  blocklistSources: () => request<import("@mydns/shared").BlocklistSource[]>("/api/v1/blocklists/sources"),
+  blocklistSources: () =>
+    request<import("@mydns/shared").BlocklistSource[]>("/api/v1/blocklists/sources"),
   createBlocklistSource: (data: unknown) =>
     request<import("@mydns/shared").BlocklistSource>("/api/v1/blocklists/sources", {
       method: "POST",
@@ -105,7 +105,10 @@ export const api = {
   rules: (type?: string) =>
     request<import("@mydns/shared").Rule[]>(`/api/v1/rules${type ? `?type=${type}` : ""}`),
   createRule: (data: unknown) =>
-    request<import("@mydns/shared").Rule>("/api/v1/rules", { method: "POST", body: JSON.stringify(data) }),
+    request<import("@mydns/shared").Rule>("/api/v1/rules", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
   updateRule: (id: string, data: unknown) =>
     request<import("@mydns/shared").Rule>(`/api/v1/rules/${id}`, {
       method: "PATCH",

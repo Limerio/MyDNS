@@ -59,11 +59,11 @@ Si le port 53 est déjà pris, `sudo ss -lunp 'sport = :53'` montre par quoi.
 
 ## Autre base de données
 
-| `DB_BACKEND` | Variable à définir |
-|---|---|
-| `sqlite` | Aucune |
-| `postgres` | `DATABASE_URL=postgres://utilisateur:motdepasse@hôte:5432/mydns` |
-| `mongodb` | `MONGODB_URI=mongodb://hôte:27017/mydns` |
+| `DB_BACKEND` | Variable à définir                                               |
+| ------------ | ---------------------------------------------------------------- |
+| `sqlite`     | Aucune                                                           |
+| `postgres`   | `DATABASE_URL=postgres://utilisateur:motdepasse@hôte:5432/mydns` |
+| `mongodb`    | `MONGODB_URI=mongodb://hôte:27017/mydns`                         |
 
 PostgreSQL et MongoDB consomment trop de mémoire pour un Pi 3B : les lancer sur une autre machine.
 

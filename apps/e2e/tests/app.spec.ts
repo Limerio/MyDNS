@@ -22,18 +22,18 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function login(page: Page) {
+const login = async (page: Page) => {
   await page.goto(`${mydns.url}/login`);
   await page.getByLabel("Identifiant").fill("admin");
   await page.getByLabel("Mot de passe").fill(PASSWORD);
   await page.locator("button[type=submit]").click();
   await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
-}
+};
 
-async function open(page: Page, link: string, heading = link) {
+const open = async (page: Page, link: string, heading = link) => {
   await page.getByRole("link", { name: link }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-}
+};
 
 test("login refuses a wrong password, then opens the dashboard", async ({ page }) => {
   await page.goto(mydns.url);
@@ -131,11 +131,22 @@ test("a rule blocks a domain until it is deleted", async ({ page }) => {
 test("a device can be renamed and shows its queries", async ({ page }) => {
   await login(page);
   await open(page, "Appareils");
-  await page.getByRole("row", { name: /127\.0\.0\.1/ }).getByRole("button").last().click();
-  await page.getByRole("row", { name: /127\.0\.0\.1/ }).getByRole("textbox").fill("Portable");
+  await page
+    .getByRole("row", { name: /127\.0\.0\.1/ })
+    .getByRole("button")
+    .last()
+    .click();
+  await page
+    .getByRole("row", { name: /127\.0\.0\.1/ })
+    .getByRole("textbox")
+    .fill("Portable");
   await page.getByRole("button", { name: "Sauver" }).click();
   await expect(page.getByText("Portable")).toBeVisible();
-  await page.getByRole("row", { name: /Portable/ }).getByRole("link").first().click();
+  await page
+    .getByRole("row", { name: /Portable/ })
+    .getByRole("link")
+    .first()
+    .click();
   await expect(page.getByRole("heading", { level: 1, name: "Portable" })).toBeVisible();
   await expect(page.getByText("ads.example").first()).toBeVisible();
   expect(problems).toEqual([]);
@@ -217,10 +228,20 @@ test("a page whose code cannot be fetched leaves the navigation usable", async (
   await expect(page.getByRole("heading", { level: 1, name: "Règles" })).toBeVisible();
 });
 
-test("on a phone the content fits the screen and the menu opens from the header", async ({ page }) => {
+test("on a phone the content fits the screen and the menu opens from the header", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  for (const link of ["Requêtes DNS", "Statistiques", "Listes de blocage", "Règles", "Appareils", "Paramètres", "Tableau de bord"]) {
+  for (const link of [
+    "Requêtes DNS",
+    "Statistiques",
+    "Listes de blocage",
+    "Règles",
+    "Appareils",
+    "Paramètres",
+    "Tableau de bord",
+  ]) {
     await page.getByRole("button", { name: "Ouvrir le menu" }).click();
     await page.getByRole("dialog").getByRole("link", { name: link }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -238,7 +259,16 @@ test("on a phone the query log shows each value in full", async ({ page }) => {
   await expect(domain).toBeVisible();
   const row = domain.locator("../..");
   await expect(row).toContainText("127.0.0.1");
-  const cut = await row.locator("span").evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth && getComputedStyle(cell).display !== "inline").map((cell) => cell.textContent));
+  const cut = await row
+    .locator("span")
+    .evaluateAll((cells) =>
+      cells
+        .filter(
+          (cell) =>
+            cell.scrollWidth > cell.clientWidth && getComputedStyle(cell).display !== "inline",
+        )
+        .map((cell) => cell.textContent),
+    );
   expect(cut).toEqual([]);
   expect(problems).toEqual([]);
 });

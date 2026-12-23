@@ -5,7 +5,10 @@ import { cn } from "@/lib/utils";
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 
-function DialogContent({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+const DialogContent = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Content>) => {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/80" />
@@ -18,10 +21,18 @@ function DialogContent({ className, ...props }: React.ComponentProps<typeof Dial
       />
     </DialogPrimitive.Portal>
   );
-}
+};
 
-function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
-  return <DialogPrimitive.Title className={cn("font-heading text-xl leading-none font-bold", className)} {...props} />;
-}
+const DialogTitle = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Title>) => {
+  return (
+    <DialogPrimitive.Title
+      className={cn("font-heading text-xl leading-none font-bold", className)}
+      {...props}
+    />
+  );
+};
 
 export { Dialog, DialogTrigger, DialogContent, DialogTitle };

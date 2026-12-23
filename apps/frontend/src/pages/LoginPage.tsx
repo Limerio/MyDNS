@@ -9,7 +9,7 @@ import { BackgroundLayers } from "@/components/layout/Header";
 import { api, setToken } from "@/lib/api";
 import { prefetchOnIntent } from "@/pages/lazy";
 
-export function LoginPage() {
+export const LoginPage = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -23,12 +23,11 @@ export function LoginPage() {
     try {
       const res = await api.login(username, password);
       setToken(res.token);
-      navigate("/");
+      void navigate("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de connexion");
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   };
 
   return (
@@ -48,12 +47,25 @@ export function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="username">Identifiant</Label>
-              <Input id="username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
+              <Input
+                id="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Mot de passe</Label>
-              <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
-              <p role="alert" className="min-h-5 text-sm text-destructive">{error}</p>
+              <Input
+                id="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+              <p role="alert" className="min-h-5 text-sm text-destructive">
+                {error}
+              </p>
             </div>
             <Button type="submit" className="w-full" disabled={loading} {...prefetchOnIntent("/")}>
               {loading ? "Connexion…" : "Se connecter"}
@@ -63,4 +75,4 @@ export function LoginPage() {
       </Card>
     </div>
   );
-}
+};

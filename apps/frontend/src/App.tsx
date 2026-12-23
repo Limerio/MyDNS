@@ -21,20 +21,20 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
 });
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   if (!getToken()) return <Navigate to="/login" replace />;
   return <>{children}</>;
-}
+};
 
-function LiveWsProvider({ children }: { children: React.ReactNode }) {
+const LiveWsProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (!getToken()) return;
     return connectLiveWs();
   }, []);
   return <>{children}</>;
-}
+};
 
-export default function App() {
+const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -65,4 +65,6 @@ export default function App() {
       </ThemeProvider>
     </QueryClientProvider>
   );
-}
+};
+
+export default App;

@@ -185,7 +185,10 @@ export const DEFAULT_SETTINGS: Omit<Settings, "updatedAt"> = {
   rateLimitPerIp: 100,
 };
 
-export const DEFAULT_BLOCKLIST_SOURCES: Omit<BlocklistSource, "_id" | "lastSyncAt" | "lastSyncStatus" | "entryCount">[] = [
+export const DEFAULT_BLOCKLIST_SOURCES: Omit<
+  BlocklistSource,
+  "_id" | "lastSyncAt" | "lastSyncStatus" | "entryCount"
+>[] = [
   {
     name: "Steven Black Unified",
     url: "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",

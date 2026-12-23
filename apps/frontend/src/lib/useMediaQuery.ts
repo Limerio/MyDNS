@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export function useMediaQuery(query: string): boolean {
+export const useMediaQuery = (query: string): boolean => {
   return useSyncExternalStore(
     (onChange) => {
       const media = window.matchMedia(query);
@@ -9,4 +9,4 @@ export function useMediaQuery(query: string): boolean {
     },
     () => window.matchMedia(query).matches,
   );
-}
+};

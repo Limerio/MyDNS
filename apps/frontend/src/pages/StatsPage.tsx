@@ -9,10 +9,9 @@ import { formatNumber } from "@/lib/utils";
 import { TrafficChart } from "@/pages/lazy";
 
 const TOP_LIMIT = 15;
-/** Room for TOP_LIMIT rows (20px each, 8px apart), whatever the number of results. */
 const TOP_LIST = "min-h-[calc(412px+1.5rem)] space-y-2";
 
-export function StatsPage() {
+export const StatsPage = () => {
   const [period, setPeriod] = useState<"24h" | "7d">("24h");
 
   const { data: timeline } = useQuery({
@@ -20,8 +19,14 @@ export function StatsPage() {
     queryFn: () => api.statsTimeline(period),
     refetchInterval: 60000,
   });
-  const { data: topDomains } = useQuery({ queryKey: ["top-domains"], queryFn: () => api.topDomains(TOP_LIMIT) });
-  const { data: topClients } = useQuery({ queryKey: ["top-clients"], queryFn: () => api.topClients(TOP_LIMIT) });
+  const { data: topDomains } = useQuery({
+    queryKey: ["top-domains"],
+    queryFn: () => api.topDomains(TOP_LIMIT),
+  });
+  const { data: topClients } = useQuery({
+    queryKey: ["top-clients"],
+    queryFn: () => api.topClients(TOP_LIMIT),
+  });
 
   return (
     <div className="w-full space-y-6">
@@ -38,7 +43,9 @@ export function StatsPage() {
         <TabsContent value={period}>
           <Card className="relative">
             <CardOverlay />
-            <CardHeader><CardTitle>Timeline</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle>Timeline</CardTitle>
+            </CardHeader>
             <CardContent>
               <div className="h-80">
                 <LoadErrorBoundary>
@@ -55,7 +62,9 @@ export function StatsPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="relative">
           <CardOverlay />
-          <CardHeader><CardTitle>Top domaines</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Top domaines</CardTitle>
+          </CardHeader>
           <CardContent className={TOP_LIST}>
             {!topDomains && <SkeletonRows count={TOP_LIMIT} className="h-5" />}
             {topDomains?.map((d, i) => (
@@ -69,7 +78,9 @@ export function StatsPage() {
         </Card>
         <Card className="relative">
           <CardOverlay />
-          <CardHeader><CardTitle>Top clients</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>Top clients</CardTitle>
+          </CardHeader>
           <CardContent className={TOP_LIST}>
             {!topClients && <SkeletonRows count={TOP_LIMIT} className="h-5" />}
             {topClients?.map((c, i) => (
@@ -84,4 +95,4 @@ export function StatsPage() {
       </div>
     </div>
   );
-}
+};

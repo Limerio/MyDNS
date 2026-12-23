@@ -36,12 +36,18 @@ const CLIENTS = 128;
 const MAX_QUERIES = 1_000_000;
 const SOAK_RATE = 1_000;
 const LIGHT_RATE = 100;
-const RAMP = [50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 150_000, 200_000];
+const RAMP = [
+  50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 150_000, 200_000,
+];
 const RAMP_SECONDS = options.quick ? 2 : 4;
 const WORKLOADS = ["cached", "blocked", "upstream"];
 
 const LISTS = {
-  hosts: { url: "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts", name: "Steven Black Unified", format: "hosts" },
+  hosts: {
+    url: "https://raw.githubusercontent.com/StevenBlack/hosts/master/hosts",
+    name: "Steven Black Unified",
+    format: "hosts",
+  },
   oisd: { url: "https://big.oisd.nl/domainswild", name: "OISD Big", format: "domains" },
 };
 const DEFAULT_ONLY = ["rust-mongodb"];
@@ -53,39 +59,43 @@ const VARIANTS = {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function docker(...args) {
+const docker = async (...args) => {
   const { stdout } = await run("docker", args, { cwd: root, maxBuffer: 1 << 28 });
   return stdout.trim();
-}
+};
 
-function checkDisk() {
+const checkDisk = () => {
   const { bavail, bsize } = statfsSync(root);
   const freeGb = (bavail * bsize) / 1e9;
   if (freeGb < Number(options["min-free-gb"])) {
-    throw new Error(`stopping: ${freeGb.toFixed(0)} GB left on the disk, --min-free-gb is ${options["min-free-gb"]}`);
+    throw new Error(
+      `stopping: ${freeGb.toFixed(0)} GB left on the disk, --min-free-gb is ${options["min-free-gb"]}`,
+    );
   }
-}
+};
 
 const remove = (...names) => docker("rm", "-f", "-v", ...names).catch(() => {});
 const container = (name) => `${PREFIX}-${name}`;
 
 const IMAGES = ["mydns", "mydns-load"];
 
-async function pinImages() {
+const pinImages = async () => {
   for (const image of IMAGES) await docker("create", "--name", container(`pin-${image}`), image);
-}
+};
 
-async function build() {
+const build = async () => {
   const stream = (...args) =>
     new Promise((resolve, reject) => {
       const child = spawn("docker", args, { cwd: root, stdio: "inherit" });
-      child.on("exit", (code) => (code ? reject(new Error(`docker ${args.join(" ")} failed`)) : resolve()));
+      child.on("exit", (code) =>
+        code ? reject(new Error(`docker ${args.join(" ")} failed`)) : resolve(),
+      );
     });
   await stream("build", "-f", "deploy/Dockerfile", "-t", "mydns", ".");
   await stream("build", "-f", "deploy/Dockerfile", "--target", "load", "-t", "mydns-load", ".");
-}
+};
 
-async function downloadLists() {
+const downloadLists = async () => {
   mkdirSync(listsDir, { recursive: true });
   for (const [id, { url }] of Object.entries(LISTS)) {
     const file = `${listsDir}${id}`;
@@ -97,23 +107,78 @@ async function downloadLists() {
   const names = readFileSync(`${listsDir}hosts`, "utf8")
     .split("\n")
     .map((line) => line.match(/^0\.0\.0\.0 ([a-z0-9-]+(?:\.[a-z0-9-]+)+)\s*$/)?.[1])
-    .filter((name) => name && /[a-z]$/.test(name) && name.length < 200 && name.split(".").every((label) => label.length < 64));
+    .filter(
+      (name) =>
+        name &&
+        /[a-z]$/.test(name) &&
+        name.length < 200 &&
+        name.split(".").every((label) => label.length < 64),
+    );
   const step = Math.max(1, Math.floor(names.length / 5000));
   const blocked = names.filter((_, index) => index % step === 0);
   writeFileSync(`${listsDir}blocked`, blocked.join("\n"));
   return blocked[0];
-}
+};
 
-async function startSupport() {
+const startSupport = async () => {
   const others = ["--network", NETWORK, "--cpuset-cpus", options["other-cpus"]];
   await docker("network", "create", "--subnet", `${SUBNET}.0/24`, NETWORK);
-  await docker("run", "-d", "--name", container("upstream"), ...others, "--ip", UPSTREAM_IP, "mydns-load", "upstream", "--bind", "0.0.0.0:53");
-  await docker("run", "-d", "--name", container("lists"), ...others, "-v", `${listsDir}:/lists:ro`, "busybox", "httpd", "-f", "-p", "80", "-h", "/lists");
-  await docker("run", "-d", "--name", container("probe"), "--pid", "host", "busybox", "sleep", "infinity");
-}
+  await docker(
+    "run",
+    "-d",
+    "--name",
+    container("upstream"),
+    ...others,
+    "--ip",
+    UPSTREAM_IP,
+    "mydns-load",
+    "upstream",
+    "--bind",
+    "0.0.0.0:53",
+  );
+  await docker(
+    "run",
+    "-d",
+    "--name",
+    container("lists"),
+    ...others,
+    "-v",
+    `${listsDir}:/lists:ro`,
+    "busybox",
+    "httpd",
+    "-f",
+    "-p",
+    "80",
+    "-h",
+    "/lists",
+  );
+  await docker(
+    "run",
+    "-d",
+    "--name",
+    container("probe"),
+    "--pid",
+    "host",
+    "busybox",
+    "sleep",
+    "infinity",
+  );
+};
 
-async function startMongo() {
-  await docker("run", "-d", "--name", container("mongo"), "--network", NETWORK, "--cpuset-cpus", options["other-cpus"], "mongo:4.4.18", "--wiredTigerCacheSizeGB", "0.25");
+const startMongo = async () => {
+  await docker(
+    "run",
+    "-d",
+    "--name",
+    container("mongo"),
+    "--network",
+    NETWORK,
+    "--cpuset-cpus",
+    options["other-cpus"],
+    "mongo:4.4.18",
+    "--wiredTigerCacheSizeGB",
+    "0.25",
+  );
   for (let attempt = 0; ; attempt++) {
     try {
       await mongo("db.runCommand({ ping: 1 })");
@@ -123,9 +188,10 @@ async function startMongo() {
       await sleep(500);
     }
   }
-}
+};
 
-const mongo = (script) => docker("exec", container("mongo"), "mongo", "--quiet", "mydns", "--eval", script);
+const mongo = (script) =>
+  docker("exec", container("mongo"), "mongo", "--quiet", "mydns", "--eval", script);
 
 const sources = (listSet) =>
   LIST_SETS[listSet].map((id) => ({
@@ -136,8 +202,13 @@ const sources = (listSet) =>
     schedule: "daily",
   }));
 
-async function prepareMongo(listSet) {
-  const rows = sources(listSet).map((source) => ({ ...source, lastSyncAt: null, lastSyncStatus: "pending", entryCount: 0 }));
+const prepareMongo = async (listSet) => {
+  const rows = sources(listSet).map((source) => ({
+    ...source,
+    lastSyncAt: null,
+    lastSyncStatus: "pending",
+    entryCount: 0,
+  }));
   const settings = {
     _id: "global",
     upstreams: [UPSTREAM_IP],
@@ -152,11 +223,15 @@ async function prepareMongo(listSet) {
   await mongo(
     `db.blocklist_sources.insertMany(${JSON.stringify(rows)}); db.settings.insertOne(Object.assign(${JSON.stringify(settings)}, { updatedAt: new Date() }))`,
   );
-}
+};
 
-async function prepareSqlite(listSet, variant) {
+const prepareSqlite = async (listSet, variant) => {
   await startServer(variant);
-  for (let attempt = 0; !(await docker("logs", container("server"))).includes("http server listening"); attempt++) {
+  for (
+    let attempt = 0;
+    !(await docker("logs", container("server"))).includes("http server listening");
+    attempt++
+  ) {
     if (attempt > 100) throw new Error("the first start did not finish");
     await sleep(100);
   }
@@ -169,10 +244,20 @@ async function prepareSqlite(listSet, variant) {
     ${JSON.stringify(sources(listSet))}.forEach((s, i) => insert.run(String(i).padStart(24, "0"), s.name, s.url, s.format, s.schedule));
     db.prepare("UPDATE settings SET upstreams = ?, rate_limit_per_ip = ?").run(${JSON.stringify(JSON.stringify([UPSTREAM_IP]))}, ${UNLIMITED});
   `;
-  await docker("run", "--rm", "-v", `${container("data")}:/data`, "node:22-slim", "node", "--no-warnings", "-e", script);
-}
+  await docker(
+    "run",
+    "--rm",
+    "-v",
+    `${container("data")}:/data`,
+    "node:22-slim",
+    "node",
+    "--no-warnings",
+    "-e",
+    script,
+  );
+};
 
-async function startServer({ image, database }) {
+const startServer = async ({ image, database }) => {
   await remove(container("server"));
   const env = {
     DNS_PORT: "53",
@@ -185,41 +270,85 @@ async function startServer({ image, database }) {
     MONGODB_URI: `mongodb://${container("mongo")}:27017/mydns`,
   };
   await docker(
-    "run", "-d", "--name", container("server"),
-    "--network", NETWORK, "--ip", SERVER_IP,
-    "--cpuset-cpus", options["server-cpus"], "--memory", options.memory,
-    "-v", `${container("data")}:/data`, "-p", "127.0.0.1::3000",
+    "run",
+    "-d",
+    "--name",
+    container("server"),
+    "--network",
+    NETWORK,
+    "--ip",
+    SERVER_IP,
+    "--cpuset-cpus",
+    options["server-cpus"],
+    "--memory",
+    options.memory,
+    "-v",
+    `${container("data")}:/data`,
+    "-p",
+    "127.0.0.1::3000",
     ...Object.entries(env).flatMap(([name, value]) => ["-e", `${name}=${value}`]),
     image,
   );
-}
+};
 
-async function load(...args) {
+const load = async (...args) => {
   checkDisk();
   await remove(container("load"));
   return docker(
-    "run", "--rm", "--name", container("load"), "--network", NETWORK, "--cpuset-cpus", options["other-cpus"],
-    "-v", `${listsDir}:/lists:ro`, "mydns-load", args[0], "--server", `${SERVER_IP}:53`, ...args.slice(1),
+    "run",
+    "--rm",
+    "--name",
+    container("load"),
+    "--network",
+    NETWORK,
+    "--cpuset-cpus",
+    options["other-cpus"],
+    "-v",
+    `${listsDir}:/lists:ro`,
+    "mydns-load",
+    args[0],
+    "--server",
+    `${SERVER_IP}:53`,
+    ...args.slice(1),
   );
-}
+};
 
 const measure = async (workload, duration, ...mode) =>
-  JSON.parse(await load("run", "--workload", workload, "--blocked", "/lists/blocked", "--seconds", String(duration), ...mode.map(String)));
+  JSON.parse(
+    await load(
+      "run",
+      "--workload",
+      workload,
+      "--blocked",
+      "/lists/blocked",
+      "--seconds",
+      String(duration),
+      ...mode.map(String),
+    ),
+  );
 
-async function startAndTime(variant, blockedName) {
+const startAndTime = async (variant, blockedName) => {
   await remove(container("server"));
   const answered = load("wait", "--name", blockedName);
   await sleep(1500);
   await startServer(variant);
   const firstAnswer = Number(await answered);
-  const startedAt = new Date(await docker("inspect", "-f", "{{.State.StartedAt}}", container("server")));
+  const startedAt = new Date(
+    await docker("inspect", "-f", "{{.State.StartedAt}}", container("server")),
+  );
   return firstAnswer - startedAt.getTime();
-}
+};
 
-async function processStats(name) {
+const processStats = async (name) => {
   const pid = await docker("inspect", "-f", "{{.State.Pid}}", container(name));
   if (pid === "0") throw new Error(`${name} is not running`);
-  const text = await docker("exec", container("probe"), "cat", `/proc/${pid}/status`, `/proc/${pid}/stat`);
+  const text = await docker(
+    "exec",
+    container("probe"),
+    "cat",
+    `/proc/${pid}/status`,
+    `/proc/${pid}/stat`,
+  );
   const kib = (field) => Number(text.match(new RegExp(`${field}:\\s+(\\d+)`))[1]);
   const stat = text.slice(text.lastIndexOf(")") + 2).split(" ");
   return {
@@ -227,9 +356,9 @@ async function processStats(name) {
     peakMb: kib("VmHWM") / 1024,
     cpuSeconds: (Number(stat[11]) + Number(stat[12])) / 100,
   };
-}
+};
 
-async function loggedQueries() {
+const loggedQueries = async () => {
   const address = await docker("port", container("server"), "3000");
   const url = `http://${address.split("\n")[0]}/api/v1`;
   const headers = { "Content-Type": "application/json" };
@@ -239,11 +368,13 @@ async function loggedQueries() {
     body: JSON.stringify({ username: "admin", password: PASSWORD }),
   });
   const { token } = await login.json();
-  const page = await fetch(`${url}/queries?limit=1`, { headers: { Authorization: `Bearer ${token}` } });
+  const page = await fetch(`${url}/queries?limit=1`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   return (await page.json()).total;
-}
+};
 
-async function withCpu(action) {
+const withCpu = async (action) => {
   const before = await processStats("server");
   const result = await action();
   const after = await processStats("server");
@@ -254,9 +385,9 @@ async function withCpu(action) {
     cpuUsPerQuery: result.answered ? (cpuSeconds * 1e6) / (result.answered + result.warmUp) : null,
     rssMb: after.rssMb,
   };
-}
+};
 
-async function sampleMemory(action) {
+const sampleMemory = async (action) => {
   let running = true;
   const samples = [];
   const sampler = (async () => {
@@ -269,13 +400,13 @@ async function sampleMemory(action) {
   running = false;
   await sampler;
   return { ...result, rssSamplesMb: samples, maxRssMb: Math.max(...samples) };
-}
+};
 
 const median = (runs) => [...runs].sort((a, b) => a.qps - b.qps)[Math.floor(runs.length / 2)];
 
-async function benchmark(name, listSet, blockedName) {
+const benchmark = async (name, listSet, blockedName) => {
   const variant = VARIANTS[name];
-  const say = (text) => console.log(`[${name}, ${listSet}] ${text}`);
+  const say = (text) => process.stdout.write(`[${name}, ${listSet}] ${text}\n`);
   await remove(container("server"), container("mongo"));
   await docker("volume", "rm", "-f", container("data"));
   if (variant.database === "mongodb") {
@@ -314,8 +445,12 @@ async function benchmark(name, listSet, blockedName) {
   };
   result.light = {};
   for (const workload of WORKLOADS) {
-    result.light[workload] = count(await withCpu(() => measure(workload, seconds, "--rate", LIGHT_RATE)));
-    say(`${workload} at ${LIGHT_RATE} qps: p50 ${result.light[workload].latencyUs.p50} µs, p99 ${result.light[workload].latencyUs.p99} µs`);
+    result.light[workload] = count(
+      await withCpu(() => measure(workload, seconds, "--rate", LIGHT_RATE)),
+    );
+    say(
+      `${workload} at ${LIGHT_RATE} qps: p50 ${result.light[workload].latencyUs.p50} µs, p99 ${result.light[workload].latencyUs.p99} µs`,
+    );
   }
   const saturate = async (cores) => {
     const outcomes = {};
@@ -327,22 +462,35 @@ async function benchmark(name, listSet, blockedName) {
       }
       outcomes[workload] = { ...median(runs), allQps: runs.map((outcome) => outcome.qps) };
       const { qps, latencyUs, cpuUsPerQuery } = outcomes[workload];
-      say(`${workload} flat out on ${cores}: ${qps.toFixed(0)} qps, p99 ${latencyUs.p99} µs, ${cpuUsPerQuery?.toFixed(1)} µs CPU per query`);
+      say(
+        `${workload} flat out on ${cores}: ${qps.toFixed(0)} qps, p99 ${latencyUs.p99} µs, ${cpuUsPerQuery?.toFixed(1)} µs CPU per query`,
+      );
     }
     return outcomes;
   };
   result.fourCores = await saturate("4 cores");
-  await docker("update", "--cpuset-cpus", options["server-cpus"].split("-")[0], container("server"));
+  await docker(
+    "update",
+    "--cpuset-cpus",
+    options["server-cpus"].split("-")[0],
+    container("server"),
+  );
   result.oneCore = await saturate("1 core");
   await docker("update", "--cpuset-cpus", options["server-cpus"], container("server"));
 
   await sleep(settleMs);
   result.afterLoad = await processStats("server");
   result.logs = { answered, stored: await loggedQueries() };
-  say(`after load: ${result.afterLoad.rssMb.toFixed(1)} MB, ${result.logs.stored} of ${answered} queries in the log`);
+  say(
+    `after load: ${result.afterLoad.rssMb.toFixed(1)} MB, ${result.logs.stored} of ${answered} queries in the log`,
+  );
 
-  result.soak = await sampleMemory(() => withCpu(() => measure("mixed", soakSeconds, "--rate", SOAK_RATE)));
-  say(`soak at ${SOAK_RATE} qps: ${((100 * result.soak.answered) / result.soak.sent).toFixed(1)} % answered, at most ${result.soak.maxRssMb.toFixed(1)} MB`);
+  result.soak = await sampleMemory(() =>
+    withCpu(() => measure("mixed", soakSeconds, "--rate", SOAK_RATE)),
+  );
+  say(
+    `soak at ${SOAK_RATE} qps: ${((100 * result.soak.answered) / result.soak.sent).toFixed(1)} % answered, at most ${result.soak.maxRssMb.toFixed(1)} MB`,
+  );
 
   result.stress = [];
   for (const rate of RAMP) {
@@ -358,19 +506,31 @@ async function benchmark(name, listSet, blockedName) {
   await sleep(settleMs);
   result.afterStress = await processStats("server");
   if (variant.database === "mongodb") result.mongo = await processStats("mongo");
-  say(`after stress: ${result.afterStress.rssMb.toFixed(1)} MB, peak ${result.afterStress.peakMb.toFixed(1)} MB`);
+  say(
+    `after stress: ${result.afterStress.rssMb.toFixed(1)} MB, peak ${result.afterStress.peakMb.toFixed(1)} MB`,
+  );
   result.warnings = (await docker("logs", container("server")).catch(() => ""))
     .split("\n")
     .filter((line) => /WARN|ERROR/.test(line))
     .slice(-20);
   return result;
-}
+};
 
-async function cleanUp() {
-  await remove(...["load", "server", "mongo", "upstream", "lists", "probe", ...IMAGES.map((image) => `pin-${image}`)].map(container));
+const cleanUp = async () => {
+  await remove(
+    ...[
+      "load",
+      "server",
+      "mongo",
+      "upstream",
+      "lists",
+      "probe",
+      ...IMAGES.map((image) => `pin-${image}`),
+    ].map(container),
+  );
   await docker("volume", "rm", "-f", container("data")).catch(() => {});
   await docker("network", "rm", NETWORK).catch(() => {});
-}
+};
 
 checkDisk();
 if (!options["skip-build"]) await build();
@@ -383,8 +543,18 @@ const report = {
   date: new Date().toISOString(),
   host: cpus()[0].model,
   docker: await docker("version", "-f", "{{.Server.Version}} {{.Server.Arch}}"),
-  options: { ...options, seconds, repetitions, soakSeconds, soakRate: SOAK_RATE, clients: CLIENTS, lightRate: LIGHT_RATE },
-  lists: Object.fromEntries(Object.keys(LISTS).map((id) => [id, statSync(`${listsDir}${id}`).size])),
+  options: {
+    ...options,
+    seconds,
+    repetitions,
+    soakSeconds,
+    soakRate: SOAK_RATE,
+    clients: CLIENTS,
+    lightRate: LIGHT_RATE,
+  },
+  lists: Object.fromEntries(
+    Object.keys(LISTS).map((id) => [id, statSync(`${listsDir}${id}`).size]),
+  ),
   results: [],
 };
 const out = options.out || fileURLToPath(new URL("results/latest.json", import.meta.url));
@@ -399,7 +569,7 @@ try {
       writeFileSync(out, JSON.stringify(report, null, 2));
     }
   }
-  console.log(`results written to ${out}`);
+  process.stdout.write(`results written to ${out}\n`);
 } finally {
   await cleanUp();
 }
