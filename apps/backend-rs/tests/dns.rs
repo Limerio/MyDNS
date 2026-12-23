@@ -571,3 +571,52 @@ async fn hot_answers_refresh_before_expiry_without_delaying_clients() {
     .unwrap();
     assert_eq!(server.engine.cache_misses(), 1);
 }
+
+#[tokio::test]
+async fn pipelined_tcp_queries_overlap_upstream_waits() {
+    use tokio::io::AsyncWriteExt;
+
+    tokio::time::timeout(Duration::from_secs(5), async {
+        let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+        let mut config = settings(&[]);
+        config.upstreams = vec![socket.local_addr().unwrap().to_string()];
+        let server = serve(config).await;
+        let upstream = tokio::spawn(async move {
+            let mut replies = JoinSet::new();
+            let mut buffer = [0; 4096];
+            let mut overlap = false;
+            let mut handles = Vec::<tokio::task::AbortHandle>::new();
+            for _ in 0..16 {
+                let (len, peer) = socket.recv_from(&mut buffer).await.unwrap();
+                overlap |= handles.iter().any(|task| !task.is_finished());
+                let request = Message::from_vec(&buffer[..len]).unwrap();
+                let response = reply_with(&request, 300, &[ANSWER]).to_vec().unwrap();
+                let socket = socket.clone();
+                handles.push(replies.spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                    socket.send_to(&response, peer).await.unwrap();
+                }));
+            }
+            replies.join_all().await;
+            overlap
+        });
+        let mut stream = TcpStream::connect(server.address).await.unwrap();
+        stream.set_nodelay(true).unwrap();
+        let started = Instant::now();
+        for id in 0..16 {
+            let mut request = query(&format!("host{id}.example"), RecordType::A);
+            request.metadata.id = id;
+            support::write_message(&mut stream, &request).await;
+        }
+        stream.shutdown().await.unwrap();
+        for id in 0..16 {
+            let response = support::read_message(&mut stream).await;
+            assert_eq!(response.metadata.id, id);
+            assert_eq!(addresses(&response), ["192.0.2.1"]);
+        }
+        eprintln!("16 TCP lookups: {:?}", started.elapsed());
+        assert!(upstream.await.unwrap());
+    })
+    .await
+    .unwrap();
+}

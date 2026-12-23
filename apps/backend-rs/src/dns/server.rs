@@ -1,5 +1,6 @@
 use std::{io, net::SocketAddr, sync::Arc};
 
+use futures_util::{StreamExt, stream};
 use socket2::{Domain, Protocol, Socket, Type};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -15,6 +16,7 @@ use super::{Answer, Engine, Transport};
 const MAX_UDP_QUERY: usize = 4096;
 const SOCKET_BUFFER: usize = 1 << 20;
 const MAX_TCP_CONNECTIONS: usize = 256;
+const TCP_PIPELINE: usize = 16;
 const TCP_IDLE: Duration = Duration::from_secs(10);
 const ERROR_PAUSE: Duration = Duration::from_millis(50);
 const EVICTION_INTERVAL: Duration = Duration::from_secs(60);
@@ -123,35 +125,60 @@ async fn serve_tcp(listener: TcpListener, engine: Arc<Engine>) {
         };
         let engine = engine.clone();
         tasks.spawn(async move {
-            let _ = serve_connection(stream, peer, &engine).await;
+            let _ = serve_connection(stream, peer, engine).await;
             drop(permit);
         });
     }
 }
 
 async fn serve_connection(
-    mut stream: TcpStream,
+    stream: TcpStream,
     peer: SocketAddr,
-    engine: &Engine,
+    engine: Arc<Engine>,
 ) -> io::Result<()> {
     let client = peer.ip().to_canonical();
-    let mut packet = Vec::new();
-    let mut out = Vec::new();
-    loop {
-        timeout(TCP_IDLE, read_frame(&mut stream, &mut packet)).await??;
-        match engine.answer(&packet, client, Transport::Tcp, &mut out) {
-            Answer::Ready => {}
-            Answer::Silence => return Ok(()),
-            Answer::Forward(forward) => out = engine.forward(forward).await,
-        }
+    let (reader, mut writer) = stream.into_split();
+    // Keep partial reads alive while earlier lookups finish. Buffered preserves
+    // request order and stops reading when the connection has 16 replies pending.
+    let requests = stream::unfold(
+        (reader, Vec::new(), engine),
+        move |(mut reader, mut packet, engine)| async move {
+            timeout(TCP_IDLE, read_frame(&mut reader, &mut packet))
+                .await
+                .ok()?
+                .ok()?;
+            let mut out = Vec::new();
+            let answer = engine.answer(&packet, client, Transport::Tcp, &mut out);
+            if matches!(answer, Answer::Silence) {
+                return None;
+            }
+            let resolver = engine.clone();
+            let reply = async move {
+                match answer {
+                    Answer::Forward(forward) => resolver.forward(forward).await,
+                    _ => out,
+                }
+            };
+            Some((reply, (reader, packet, engine)))
+        },
+    );
+    let replies = requests.buffered(TCP_PIPELINE);
+    tokio::pin!(replies);
+    let mut frame = Vec::new();
+    while let Some(out) = replies.next().await {
         let len = u16::try_from(out.len()).map_err(|_| io::ErrorKind::InvalidData)?;
-        let mut frame = len.to_be_bytes().to_vec();
+        frame.clear();
+        frame.extend_from_slice(&len.to_be_bytes());
         frame.extend_from_slice(&out);
-        timeout(TCP_IDLE, stream.write_all(&frame)).await??;
+        timeout(TCP_IDLE, writer.write_all(&frame)).await??;
     }
+    Ok(())
 }
 
-async fn read_frame(stream: &mut TcpStream, packet: &mut Vec<u8>) -> io::Result<()> {
+async fn read_frame(
+    stream: &mut tokio::net::tcp::OwnedReadHalf,
+    packet: &mut Vec<u8>,
+) -> io::Result<()> {
     let len = stream.read_u16().await?;
     packet.resize(len.into(), 0);
     stream.read_exact(packet).await?;
