@@ -190,7 +190,7 @@ const SettingsPage = () => {
         <CardHeader>
           <CardTitle>Sécurité</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 max-w-md">
+        <CardContent className="max-w-md">
           <passwordForm.AppForm>
             <passwordForm.Form className="space-y-4">
               <passwordForm.AppField name="currentPassword">
@@ -207,11 +207,16 @@ const SettingsPage = () => {
                 )}
               </passwordForm.AppField>
               <passwordForm.SubmitButton disabled={changePassword.isPending}>
-                Changer le mot de passe
+                <ConfirmLabel
+                  succeededAt={changePassword.isSuccess ? changePassword.submittedAt : 0}
+                  done="Mot de passe mis à jour"
+                >
+                  Changer le mot de passe
+                </ConfirmLabel>
               </passwordForm.SubmitButton>
             </passwordForm.Form>
           </passwordForm.AppForm>
-          <output className="block min-h-5 text-sm text-muted-foreground">
+          <output className="sr-only">
             {changePassword.isSuccess && "Mot de passe mis à jour"}
           </output>
         </CardContent>

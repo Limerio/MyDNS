@@ -79,7 +79,10 @@ const DeviceDetailPage = () => {
         <CardContent>
           <div
             ref={listRef}
-            className={cn("h-[520px] overflow-auto", isPlaceholderData && "opacity-60")}
+            className={cn(
+              "h-[520px] overflow-auto transition-opacity duration-150 ease-out",
+              isPlaceholderData && "opacity-60 delay-100",
+            )}
           >
             <table className="w-full min-w-[640px] table-fixed text-sm">
               <thead>

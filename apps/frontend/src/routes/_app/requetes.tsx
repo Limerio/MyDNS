@@ -162,7 +162,10 @@ const QueriesPage = () => {
           </div>
           <div
             ref={parentRef}
-            className={cn("h-[520px] overflow-auto", isPlaceholderData && "opacity-60")}
+            className={cn(
+              "h-[520px] overflow-auto transition-opacity duration-150 ease-out",
+              isPlaceholderData && "opacity-60 delay-100",
+            )}
           >
             {!data && <SkeletonRows count={13} className={ROW_CLASS} />}
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>

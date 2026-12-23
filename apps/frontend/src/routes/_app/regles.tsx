@@ -8,6 +8,7 @@ import type * as z from "zod/mini";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmLabel } from "@/components/ui/confirm-label";
 import {
   Dialog,
   DialogClose,
@@ -85,24 +86,32 @@ interface RuleListProps {
 const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
   <div className="space-y-2">
     {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
-    {rules?.length === 0 && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
     {rules && (
-      <Rows className="-mb-2">
-        {rules.map((r) => (
-          <Row key={r._id} className="pb-2">
-            <div className="flex items-center justify-between border-b border-border/30 py-2">
-              <div>
-                <span className="font-mono text-sm">{r.pattern}</span>
-                {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
+      <div>
+        <Rows className="text-sm text-muted-foreground">
+          {rules.length === 0 && (
+            <Row key="empty" className="pb-2">
+              <p>{emptyLabel}</p>
+            </Row>
+          )}
+        </Rows>
+        <Rows className="-mb-2">
+          {rules.map((r) => (
+            <Row key={r._id} className="pb-2">
+              <div className="flex items-center justify-between border-b border-border/30 py-2">
+                <div>
+                  <span className="font-mono text-sm">{r.pattern}</span>
+                  {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">{r.patternType}</Badge>
+                  <DeleteRuleButton rule={r} />
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline">{r.patternType}</Badge>
-                <DeleteRuleButton rule={r} />
-              </div>
-            </div>
-          </Row>
-        ))}
-      </Rows>
+            </Row>
+          ))}
+        </Rows>
+      </div>
     )}
   </div>
 );
@@ -168,7 +177,12 @@ const RulesPage = () => {
                 </form.AppField>
               </div>
               <form.SubmitButton className="mt-4" disabled={createRule.isPending}>
-                <Plus className="size-4" /> Ajouter
+                <ConfirmLabel
+                  succeededAt={createRule.isSuccess ? createRule.submittedAt : 0}
+                  done="Ajoutée"
+                >
+                  <Plus className="size-4" /> Ajouter
+                </ConfirmLabel>
               </form.SubmitButton>
             </form.Form>
           </form.AppForm>

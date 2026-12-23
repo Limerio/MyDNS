@@ -1,6 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { useSelector } from "@tanstack/react-form";
 import { OptionSelect } from "@/components/OptionSelect";
+import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFieldContext } from "@/components/form/context";
@@ -35,8 +36,8 @@ const useControl = <T extends string>({ label, hideLabel }: LabelProps) => {
       {!hideLabel && <Label htmlFor={id}>{label}</Label>}
       {children}
       {invalid && (
-        <p id={errorId} role="alert" className="text-sm text-destructive">
-          {error}
+        <p id={errorId} role="alert">
+          <ErrorText>{error}</ErrorText>
         </p>
       )}
     </div>

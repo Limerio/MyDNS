@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Badge } from "@/components/ui/badge";
+import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Row, Rows } from "@/components/ui/row-presence";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
@@ -96,11 +97,13 @@ const BlocklistsPage = () => {
             </DialogContent>
           </Dialog>
           <Button onClick={() => syncAll.mutate()} disabled={syncAll.isPending || status?.syncing}>
-            <RefreshCw className={`size-4 ${syncAll.isPending ? "animate-spin" : ""}`} />
-            <SwapText
-              value={syncAll.isPending ? "Synchronisation…" : "Synchroniser tout"}
-              options={["Synchronisation…", "Synchroniser tout"]}
-            />
+            <ConfirmLabel succeededAt={syncAll.isSuccess ? syncAll.submittedAt : 0} done="Terminé">
+              <RefreshCw className={`size-4 ${syncAll.isPending ? "animate-spin" : ""}`} />
+              <SwapText
+                value={syncAll.isPending ? "Synchronisation…" : "Synchroniser tout"}
+                options={["Synchronisation…", "Synchroniser tout"]}
+              />
+            </ConfirmLabel>
           </Button>
         </div>
       </div>

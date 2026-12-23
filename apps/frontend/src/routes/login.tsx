@@ -4,6 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Flame, Sparkles } from "lucide-react";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { ErrorText } from "@/components/ui/error-text";
 import { BackgroundLayers } from "@/components/layout/Header";
 import { loginMutation } from "@/api/auth";
 import { ActivityChart, prefetchChart } from "@/lib/charts";
@@ -45,8 +46,8 @@ const LoginPage = () => {
                   <field.PasswordField label="Mot de passe" autoComplete="current-password" />
                 )}
               </form.AppField>
-              <p role="alert" className="min-h-5 text-sm text-destructive">
-                {login.error?.message}
+              <p role="alert" className="min-h-5">
+                {login.error && <ErrorText>{login.error.message}</ErrorText>}
               </p>
               <form.SubmitButton
                 className="w-full motion-safe:hover:scale-[1.01]"
