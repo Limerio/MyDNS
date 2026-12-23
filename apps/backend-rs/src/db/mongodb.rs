@@ -1,4 +1,4 @@
-use std::{str::FromStr, time::Duration};
+use std::{ops::Range, str::FromStr, time::Duration};
 
 use async_trait::async_trait;
 use futures_util::TryStreamExt;
@@ -378,8 +378,8 @@ fn log_filter(filter: &LogFilter) -> Document {
     query
 }
 
-fn since_filter(since: Timestamp) -> Document {
-    doc! { "timestamp": { "$gte": date(since) } }
+fn period_filter(period: Range<Timestamp>) -> Document {
+    doc! { "timestamp": { "$gte": date(period.start), "$lt": date(period.end) } }
 }
 
 fn count_blocked() -> Document {
@@ -776,10 +776,10 @@ impl Storage for MongodbStorage {
         self.device(id).await
     }
 
-    async fn log_totals(&self, since: Timestamp) -> Result<LogTotals> {
+    async fn log_totals(&self, period: Range<Timestamp>) -> Result<LogTotals> {
         let rows = self
             .aggregate(vec![
-                doc! { "$match": since_filter(since) },
+                doc! { "$match": period_filter(period) },
                 doc! { "$group": {
                     "_id": "$clientIp",
                     "total": { "$sum": 1 },
@@ -810,7 +810,7 @@ impl Storage for MongodbStorage {
     async fn timeline(&self, since: Timestamp) -> Result<Vec<TimelinePoint>> {
         let millis = doc! { "$toLong": "$timestamp" };
         self.aggregate(vec![
-            doc! { "$match": since_filter(since) },
+            doc! { "$match": period_filter(since.onwards()) },
             doc! { "$group": {
                 "_id": { "$subtract": [&millis, { "$mod": [&millis, Timestamp::HOUR_MS] }] },
                 "total": { "$sum": 1 },
@@ -832,11 +832,11 @@ impl Storage for MongodbStorage {
 
     async fn top_domains(
         &self,
-        since: Timestamp,
+        period: Range<Timestamp>,
         action: Option<QueryAction>,
         limit: i64,
     ) -> Result<Vec<DomainCount>> {
-        let mut filter = since_filter(since);
+        let mut filter = period_filter(period);
         if let Some(action) = action {
             filter.insert("action", action.as_str());
         }
@@ -847,8 +847,8 @@ impl Storage for MongodbStorage {
             .collect())
     }
 
-    async fn top_clients(&self, since: Timestamp, limit: i64) -> Result<Vec<ClientCount>> {
-        let top = self.top(since_filter(since), "$clientIp", limit).await?;
+    async fn top_clients(&self, period: Range<Timestamp>, limit: i64) -> Result<Vec<ClientCount>> {
+        let top = self.top(period_filter(period), "$clientIp", limit).await?;
         Ok(top
             .into_iter()
             .map(|(ip, count)| ClientCount { ip, count })

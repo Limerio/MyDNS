@@ -1,24 +1,13 @@
 use std::{
-    error::Error,
     io::{self, IsTerminal},
-    net::Ipv4Addr,
     process::ExitCode,
-    sync::Arc,
 };
 
 use mydns::{
-    api,
-    blocklists::Blocklists,
+    app::{App, BoxError},
     config::Config,
-    db,
-    dns::{Engine, Server},
-    filter::{Filter, RuleSet},
 };
-use tokio::{
-    net::TcpListener,
-    signal,
-    sync::{mpsc, oneshot},
-};
+use tokio::signal;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
@@ -40,7 +29,7 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
+async fn run() -> Result<(), BoxError> {
     // Before anything slow: a database that does not answer can hold up startup.
     let mut shutdown = Box::pin(shutdown_signal()?);
 
@@ -56,49 +45,15 @@ async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
         warn!("{warning}");
     }
 
-    let storage = tokio::select! {
-        storage = db::connect(&config.database) => storage?,
+    let app = tokio::select! {
+        app = App::start(&config) => app?,
         () = &mut shutdown => {
             info!("stopped");
             return Ok(());
         }
     };
-    let settings = db::seed(
-        &*storage,
-        &config.admin_username,
-        config.admin_password.expose(),
-    )
-    .await?;
-    info!(backend = %config.database.backend(), "storage ready");
-
-    let filter = Arc::new(Filter::default());
-    filter.set_rules(RuleSet::new(&storage.rules(None).await?));
-    let blocklists = Blocklists::new(storage.clone(), filter.clone(), &config.data_dir)?;
-    blocklists.load().await?;
-
-    let (events, _) = mpsc::channel(1);
-    let check = move |domain: &str| filter.check(domain).reason;
-    let engine = Arc::new(Engine::new(settings, Box::new(check), events));
-    let dns = Server::bind(config.dns_addr)
-        .await
-        .map_err(|err| format!("cannot listen for DNS on {}: {err}", config.dns_addr))?;
-    info!(addr = %dns.address(), "dns server listening");
-    let (stop, stopped) = oneshot::channel::<()>();
-    let dns = tokio::spawn(dns.run(engine, async {
-        let _ = stopped.await;
-    }));
-    let schedule = tokio::spawn(async move { blocklists.run_schedule().await });
-
-    let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.http_port)).await?;
-    info!(addr = %listener.local_addr()?, "http server listening");
-    axum::serve(listener, api::router(storage.clone()))
-        .with_graceful_shutdown(shutdown)
-        .await?;
-
-    schedule.abort();
-    let _ = stop.send(());
-    dns.await?;
-    storage.close().await;
+    shutdown.await;
+    app.stop().await;
     info!("stopped");
     Ok(())
 }

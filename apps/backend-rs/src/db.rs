@@ -6,7 +6,7 @@ mod postgres;
 mod sql;
 mod sqlite;
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use async_trait::async_trait;
 
@@ -66,15 +66,15 @@ pub trait Storage: Send + Sync {
     async fn device(&self, id: &str) -> Result<Option<Device>>;
     async fn update_device(&self, id: &str, patch: DevicePatch) -> Result<Option<Device>>;
 
-    async fn log_totals(&self, since: Timestamp) -> Result<LogTotals>;
+    async fn log_totals(&self, period: Range<Timestamp>) -> Result<LogTotals>;
     async fn timeline(&self, since: Timestamp) -> Result<Vec<TimelinePoint>>;
     async fn top_domains(
         &self,
-        since: Timestamp,
+        period: Range<Timestamp>,
         action: Option<QueryAction>,
         limit: i64,
     ) -> Result<Vec<DomainCount>>;
-    async fn top_clients(&self, since: Timestamp, limit: i64) -> Result<Vec<ClientCount>>;
+    async fn top_clients(&self, period: Range<Timestamp>, limit: i64) -> Result<Vec<ClientCount>>;
     async fn upsert_stats_hourly(&self, stats: &HourlyStats) -> Result<()>;
     async fn stats_hourly(&self, since: Timestamp) -> Result<Vec<StatsHourly>>;
 }

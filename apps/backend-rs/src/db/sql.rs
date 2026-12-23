@@ -43,6 +43,8 @@ where
 macro_rules! impl_sql_storage {
     ($storage:ty, $db:ty, $row:ty, regex = $regex:literal, greatest = $greatest:literal, least = $least:literal) => {
         const _: () = {
+            use std::ops::Range;
+
             use async_trait::async_trait;
             use sqlx::{QueryBuilder, Row};
 
@@ -701,14 +703,15 @@ macro_rules! impl_sql_storage {
                     self.device(id).await
                 }
 
-                async fn log_totals(&self, since: Timestamp) -> Result<LogTotals> {
+                async fn log_totals(&self, period: Range<Timestamp>) -> Result<LogTotals> {
                     let row = sqlx::query(
                         "SELECT COUNT(*) AS total, \
                          COUNT(*) FILTER (WHERE action = 'blocked') AS blocked, \
                          COUNT(DISTINCT client_ip) AS clients \
-                         FROM query_logs WHERE time >= $1",
+                         FROM query_logs WHERE time >= $1 AND time < $2",
                     )
-                    .bind(since.as_millis())
+                    .bind(period.start.as_millis())
+.bind(period.end.as_millis())
                     .fetch_one(&self.pool)
                     .await
                     .map_err(StorageError::new)?;
@@ -742,14 +745,17 @@ macro_rules! impl_sql_storage {
 
                 async fn top_domains(
                     &self,
-                    since: Timestamp,
+                    period: Range<Timestamp>,
                     action: Option<QueryAction>,
                     limit: i64,
                 ) -> Result<Vec<DomainCount>> {
                     let mut query = QueryBuilder::<$db>::new(
                         "SELECT domain, COUNT(*) AS count FROM query_logs WHERE time >= ",
                     );
-                    query.push_bind(since.as_millis());
+                    query
+.push_bind(period.start.as_millis())
+.push(" AND time < ")
+.push_bind(period.end.as_millis());
                     if let Some(action) = action {
                         query.push(" AND action = ").push_bind(action.as_str());
                     }
@@ -773,14 +779,15 @@ macro_rules! impl_sql_storage {
 
                 async fn top_clients(
                     &self,
-                    since: Timestamp,
+                    period: Range<Timestamp>,
                     limit: i64,
                 ) -> Result<Vec<ClientCount>> {
                     let rows = sqlx::query(
-                        "SELECT client_ip, COUNT(*) AS count FROM query_logs WHERE time >= $1 \
-                         GROUP BY client_ip ORDER BY 2 DESC, 1 LIMIT $2",
+                        "SELECT client_ip, COUNT(*) AS count FROM query_logs WHERE time >= $1 AND time < $2 \
+                         GROUP BY client_ip ORDER BY 2 DESC, 1 LIMIT $3",
                     )
-                    .bind(since.as_millis())
+                    .bind(period.start.as_millis())
+.bind(period.end.as_millis())
                     .bind(limit)
                     .fetch_all(&self.pool)
                     .await

@@ -2,7 +2,7 @@
 
 The Rust backend in `apps/backend-rs` will replace the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
 
-Today the crate loads its configuration, opens and seeds the database, filters and answers DNS queries, keeps its blocklists up to date, serves `GET /health` and shuts down cleanly. It does not log queries yet. `deploy/` still ships the Node backend.
+Today the crate loads its configuration, opens and seeds the database, filters and answers DNS queries, keeps its blocklists up to date, records queries, devices and hourly statistics, serves `GET /health` and shuts down cleanly. The REST API is still missing. `deploy/` still ships the Node backend.
 
 | Area | Ticket |
 |---|---|
@@ -98,6 +98,16 @@ Each source has a normalized copy in `DATA_DIR/blocklists/<id>.txt`, written whi
 | Sync of one source | Syncs all of them | Syncs that one |
 
 Rules are ordered by `priority`, highest first. At equal priority `allow` wins over `deny`. The UI always sends priority 0, so its rules behave as before. The Node backend stores the priority and ignores it. A regular expression that `regex` cannot compile, such as one with a lookahead, is skipped with a warning.
+
+## Query log and statistics
+
+`Recorder` empties the event queue. It counts devices, publishes live events and groups log rows, then writes from a separate task: every 2 seconds, or as soon as 500 rows wait. While a write runs, up to 4,096 rows accumulate. Beyond that new rows are dropped and a warning gives the number. A failed write is tried again, and shutdown writes everything that is queued.
+
+`Maintenance` rolls up the current and the previous hour into `stats_hourly` every 5 minutes, and deletes expired logs every hour. The Node backend only rolls up the current hour, so it loses up to 5 minutes at the end of each one.
+
+The 24 h overview, the timeline and the top lists still read the logs, which keeps them exact. The index on `(time, action, client_ip)` covers the overview and the timeline.
+
+`LiveBus` sends at most 100 queries per second to WebSocket clients, like the Node backend. It does no work when nobody is connected.
 
 ## Raspberry Pi 3B budget
 

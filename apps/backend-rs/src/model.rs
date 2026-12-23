@@ -1,4 +1,4 @@
-use std::{fmt, str::FromStr};
+use std::{fmt, ops::Range, str::FromStr};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 
@@ -57,6 +57,8 @@ impl Timestamp {
     pub const HOUR_MS: i64 = 3_600_000;
     pub const DAY_MS: i64 = 24 * Self::HOUR_MS;
 
+    const MAX_MS: i64 = 8_640_000_000_000_000;
+
     pub fn now() -> Self {
         Self(jiff::Timestamp::now().as_millisecond())
     }
@@ -71,6 +73,10 @@ impl Timestamp {
 
     pub const fn minus_millis(self, millis: i64) -> Self {
         Self(self.0.saturating_sub(millis))
+    }
+
+    pub const fn onwards(self) -> Range<Self> {
+        self..Self(Self::MAX_MS)
     }
 
     pub const fn start_of_hour(self) -> Self {

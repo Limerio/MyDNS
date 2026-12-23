@@ -448,7 +448,10 @@ async fn devices_are_rebuilt_from_logs(db: Database) {
 }
 
 async fn statistics_aggregate_logs(db: Database) {
-    let empty = db.storage.log_totals(Timestamp::from_millis(0)).await;
+    let empty = db
+        .storage
+        .log_totals(Timestamp::from_millis(0).onwards())
+        .await;
     let zero = LogTotals {
         total: 0,
         blocked: 0,
@@ -476,7 +479,7 @@ async fn statistics_aggregate_logs(db: Database) {
     ];
     db.storage.insert_query_logs(&logs).await.unwrap();
 
-    let totals = db.storage.log_totals(previous).await.unwrap();
+    let totals = db.storage.log_totals(previous.onwards()).await.unwrap();
     let expected = LogTotals {
         total: 4,
         blocked: 1,
@@ -503,17 +506,35 @@ async fn statistics_aggregate_logs(db: Database) {
         domain: domain.into(),
         count,
     };
-    let top = db.storage.top_domains(previous, None, 10).await.unwrap();
+    let top = db
+        .storage
+        .top_domains(previous.onwards(), None, 10)
+        .await
+        .unwrap();
     assert_eq!(top, [domain("www.example", 3), domain("ads.example", 1)]);
-    let top = db.storage.top_domains(previous, None, 1).await.unwrap();
+    let top = db
+        .storage
+        .top_domains(previous.onwards(), None, 1)
+        .await
+        .unwrap();
     assert_eq!(top, [domain("www.example", 3)]);
+    let first_hour = db.storage.log_totals(previous..hour).await.unwrap();
+    assert_eq!((first_hour.total, first_hour.clients), (2, 1));
+    let clients = db.storage.top_clients(previous..hour, 10).await.unwrap();
+    assert_eq!(clients.len(), 1);
+    let top = db.storage.top_domains(previous..hour, None, 10).await;
+    assert_eq!(top.unwrap().len(), 2);
     let blocked = db
         .storage
-        .top_domains(previous, Some(QueryAction::Blocked), 10)
+        .top_domains(previous.onwards(), Some(QueryAction::Blocked), 10)
         .await
         .unwrap();
     assert_eq!(blocked, [domain("ads.example", 1)]);
-    let clients = db.storage.top_clients(previous, 10).await.unwrap();
+    let clients = db
+        .storage
+        .top_clients(previous.onwards(), 10)
+        .await
+        .unwrap();
     let client = |ip: &str, count| ClientCount {
         ip: ip.into(),
         count,

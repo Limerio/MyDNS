@@ -19,7 +19,7 @@ use super::{
 };
 use crate::{
     limiter::RateLimiter,
-    model::{QueryAction, Settings, Timestamp},
+    model::{NewQueryLog, QueryAction, Settings, Timestamp},
 };
 
 const RATE_PERIOD: Duration = Duration::from_secs(1);
@@ -38,6 +38,27 @@ pub struct QueryEvent {
     pub block_reason: Option<&'static str>,
     pub response_time: Duration,
     pub upstream: Option<Arc<str>>,
+}
+
+impl QueryEvent {
+    pub fn response_time_ms(&self) -> i64 {
+        (self.response_time.as_secs_f64() * 1000.0).round() as i64
+    }
+}
+
+impl From<QueryEvent> for NewQueryLog {
+    fn from(event: QueryEvent) -> Self {
+        Self {
+            timestamp: event.timestamp,
+            client_ip: event.client.to_string(),
+            response_time_ms: event.response_time_ms(),
+            domain: event.domain,
+            qtype: event.qtype,
+            action: event.action,
+            block_reason: event.block_reason,
+            upstream: event.upstream.map(|upstream| upstream.to_string()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

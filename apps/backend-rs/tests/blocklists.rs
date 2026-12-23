@@ -11,6 +11,7 @@ use mydns::{
     config::DatabaseConfig,
     db::{self, Storage},
     filter::Filter,
+    live::LiveBus,
     model::{BlocklistFormat, BlocklistSourcePatch, NewBlocklistSource, SyncSchedule, SyncStatus},
 };
 use tempfile::TempDir;
@@ -22,6 +23,7 @@ struct Setup {
     dir: TempDir,
     storage: Arc<dyn Storage>,
     filter: Arc<Filter>,
+    live: Arc<LiveBus>,
     blocklists: Arc<Blocklists>,
     pages: Pages,
     url: String,
@@ -53,11 +55,14 @@ async fn setup() -> Setup {
     let path = dir.path().join("mydns.db");
     let storage = db::connect(&DatabaseConfig::Sqlite { path }).await.unwrap();
     let filter = Arc::new(Filter::default());
-    let blocklists = Blocklists::new(storage.clone(), filter.clone(), dir.path()).unwrap();
+    let live = Arc::new(LiveBus::default());
+    let blocklists =
+        Blocklists::new(storage.clone(), filter.clone(), live.clone(), dir.path()).unwrap();
     Setup {
         dir,
         storage,
         filter,
+        live,
         blocklists: Arc::new(blocklists),
         pages,
         url,
@@ -111,7 +116,12 @@ async fn sync_all_downloads_every_source_and_records_the_result() {
         .add("missing", BlocklistFormat::Domains, SyncSchedule::Daily)
         .await;
 
+    let mut live = setup.live.subscribe();
     assert_eq!(setup.blocklists.sync_all().await.unwrap(), 3);
+    assert_eq!(
+        live.recv().await.unwrap().as_str(),
+        r#"{"type":"blocklist:sync","status":"ok","entryCount":3}"#
+    );
     assert_eq!(setup.status(&hosts).await, (SyncStatus::Ok, 2, true));
     assert_eq!(setup.status(&domains).await, (SyncStatus::Ok, 2, true));
     assert_eq!(setup.status(&missing).await, (SyncStatus::Error, 0, false));
@@ -135,8 +145,13 @@ async fn a_restart_loads_the_copies_on_disk_without_the_network() {
     setup.pages.lock().unwrap().clear();
 
     let filter = Arc::new(Filter::default());
-    let restarted =
-        Blocklists::new(setup.storage.clone(), filter.clone(), setup.dir.path()).unwrap();
+    let restarted = Blocklists::new(
+        setup.storage.clone(),
+        filter.clone(),
+        setup.live.clone(),
+        setup.dir.path(),
+    )
+    .unwrap();
     assert_eq!(restarted.load().await.unwrap(), 1);
     assert!(filter.check("ads.example").blocked);
     assert_eq!(restarted.status().last_sync_at, last_sync);

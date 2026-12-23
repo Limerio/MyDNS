@@ -20,6 +20,7 @@ use tracing::{info, warn};
 use crate::{
     db::{Storage, StorageError},
     filter::{Filter, IndexBuilder, ListParser},
+    live::{LiveBus, LiveEvent},
     model::{BlocklistSource, BlocklistSourcePatch, SyncSchedule, SyncStatus, Timestamp},
 };
 
@@ -64,6 +65,7 @@ pub struct BlocklistStatus {
 pub struct Blocklists {
     storage: Arc<dyn Storage>,
     filter: Arc<Filter>,
+    live: Arc<LiveBus>,
     dir: PathBuf,
     http: reqwest::Client,
     sync: AsyncMutex<()>,
@@ -75,6 +77,7 @@ impl Blocklists {
     pub fn new(
         storage: Arc<dyn Storage>,
         filter: Arc<Filter>,
+        live: Arc<LiveBus>,
         data_dir: &Path,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let dir = data_dir.join("blocklists");
@@ -87,6 +90,7 @@ impl Blocklists {
         Ok(Self {
             storage,
             filter,
+            live,
             dir,
             http,
             sync: AsyncMutex::new(()),
@@ -179,7 +183,12 @@ impl Blocklists {
                 .update_blocklist_source(&source.id, patch)
                 .await?;
         }
-        self.rebuild().await
+        let entries = self.rebuild().await?;
+        self.live.publish(&LiveEvent::BlocklistSync {
+            status: SyncStatus::Ok,
+            entry_count: entries,
+        });
+        Ok(entries)
     }
 
     pub async fn rebuild(&self) -> Result<usize, SyncError> {
