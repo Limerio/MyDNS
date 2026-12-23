@@ -11,14 +11,21 @@ use super::StorageError;
 pub const INSERT_CHUNK: usize = 200;
 pub const PRUNE_CHUNK: i64 = 5000;
 
-pub fn migrator(init: &'static str) -> Migrator {
-    Migrator::with_migrations(vec![Migration::new(
-        1,
-        "init".into(),
-        MigrationType::Simple,
-        init.into_sql_str(),
-        false,
-    )])
+pub fn migrator(scripts: &[(i64, &'static str, &'static str)]) -> Migrator {
+    Migrator::with_migrations(
+        scripts
+            .iter()
+            .map(|&(version, name, sql)| {
+                Migration::new(
+                    version,
+                    name.into(),
+                    MigrationType::Simple,
+                    sql.into_sql_str(),
+                    false,
+                )
+            })
+            .collect(),
+    )
 }
 
 pub fn new_id() -> String {

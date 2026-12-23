@@ -40,10 +40,21 @@ impl SqliteStorage {
             .connect_with(options)
             .await
             .map_err(StorageError::new)?;
-        migrator(include_str!("../../migrations/sqlite/0001_init.sql"))
-            .run(&pool)
-            .await
-            .map_err(StorageError::new)?;
+        migrator(&[
+            (
+                1,
+                "init",
+                include_str!("../../migrations/sqlite/0001_init.sql"),
+            ),
+            (
+                2,
+                "log order",
+                include_str!("../../migrations/sqlite/0002_log_order.sql"),
+            ),
+        ])
+        .run(&pool)
+        .await
+        .map_err(StorageError::new)?;
         Ok(Self { pool })
     }
 }
