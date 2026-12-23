@@ -2,7 +2,7 @@
 
 The Rust backend in `apps/backend-rs` will replace the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
 
-Today the crate loads its configuration, opens and seeds the database, answers DNS queries from its cache and upstreams, serves `GET /health` and shuts down cleanly. It does not filter queries yet. `deploy/` still ships the Node backend.
+Today the crate loads its configuration, opens and seeds the database, filters and answers DNS queries, keeps its blocklists up to date, serves `GET /health` and shuts down cleanly. It does not log queries yet. `deploy/` still ships the Node backend.
 
 | Area | Ticket |
 |---|---|
@@ -31,8 +31,9 @@ Today the crate loads its configuration, opens and seeds the database, answers D
 | `config` | Every environment variable except `RUST_LOG`, parsed once into typed values | Be bypassed by reading the environment elsewhere |
 | `db` | The `Storage` trait and its three backends | Leak driver types to other modules |
 | `dns` | Listeners, wire format, cache, upstreams, rate limiting | Call `db`, or wait for anything except an upstream |
-| `filter` | Blocklist parsing, domain index, snapshot, rules | Lock or do I/O during a lookup |
-| `workers` | Log writer, retention, devices, rollups, sync schedule | Use an unbounded queue |
+| `filter` | Blocklist parsing, domain index, rules | Lock or do I/O during a lookup |
+| `blocklists` | Downloads, copies on disk, sync schedule | Replace the index before the new one is complete |
+| `workers` | Log writer, retention, devices, rollups | Use an unbounded queue |
 | `api` | HTTP and WebSocket | Contain SQL or DNS logic |
 
 ## Storage
@@ -82,6 +83,22 @@ It differs from the Node backend where that one gives wrong answers:
 
 An upstream is an IP address, with an optional port: `1.1.1.1`, `1.1.1.1:5353` or `[2606:4700:4700::1111]:53`. Host names are ignored with a warning. If every upstream fails the answer is `REFUSED`, as in the Node backend.
 
+## Filtering
+
+The domain index is one byte array holding every distinct domain once, plus an open-addressing table of offsets into it. A lookup hashes the queried name from its end and probes the table at each label, so its cost depends on the length of the name and not on the size of the lists. The Node backend compares each query with every wildcard entry, 217,600 of them in OISD Big.
+
+Each source has a normalized copy in `DATA_DIR/blocklists/<id>.txt`, written while the list downloads. The index is built from these copies in a blocking task, then swapped in. This changes a few behaviours:
+
+| Case | Node | Rust |
+|---|---|---|
+| Start | Waits for every download | Uses the copies on disk, then downloads what is due |
+| Failed download | The source stops blocking | The previous copy stays in use |
+| Source disabled or deleted | Applies at the next sync | Applies at once |
+| Schedule | Every enabled source at 04:00 | `daily` and `weekly` sources at 04:00 local time, `manual` ones on request. New or failed ones are retried every 10 minutes |
+| Sync of one source | Syncs all of them | Syncs that one |
+
+Rules are ordered by `priority`, highest first. At equal priority `allow` wins over `deny`. The UI always sends priority 0, so its rules behave as before. The Node backend stores the priority and ignores it. A regular expression that `regex` cannot compile, such as one with a lookahead, is skipped with a warning.
+
 ## Raspberry Pi 3B budget
 
 The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS, 100 Mbit/s Ethernet and an SD card. These are targets. RDNS-7 measures them on ARM, RDNS-8 on the Pi itself.
@@ -117,7 +134,7 @@ Blocklists are parsed as a stream. A downloaded list is never held in memory who
 These follow from the targets:
 
 - Tokio runs one worker thread per core. Parsing, index builds and password hashing go to `spawn_blocking`.
-- DNS starts from the snapshot on disk and does not wait for blocklist downloads.
+- DNS starts from the copies on disk and does not wait for blocklist downloads.
 - A reload builds a new index and swaps the pointer. Queries never wait for a lock.
 
 ## Crates
@@ -131,16 +148,16 @@ These follow from the targets:
 | TLS | `rustls` with `aws-lc-rs` | No OpenSSL to cross-compile. The MongoDB driver requires `aws-lc-rs`, so `sqlx` uses it too rather than linking a second crypto library |
 | Logs | `tracing` | Structured fields, filtered with `RUST_LOG` |
 | Errors | `thiserror` | Typed errors per module |
-| Settings and upstreams swapped live | `arc-swap` | Readers never lock |
+| Settings, upstreams, index and rules swapped live | `arc-swap` | Readers never lock |
 | Cache eviction | `lru` | Constant time, and the hot names stay |
+| Rule patterns | `regex` | Linear time on any input. No lookaround or backreferences, unlike JavaScript |
+| Downloads | `reqwest` | Streams the body, same `rustls` as the drivers |
+| Local time of the schedule | `jiff` | Handles daylight saving time |
 
 Planned, to be confirmed by the ticket that adds them:
 
 | Need | Candidate | Ticket |
 |---|---|---|
-| Swapping the index and rules | `arc-swap` | RDNS-4 |
-| Domain index | Sorted arena or `fst`, chosen by measured size and lookup time | RDNS-4 |
-| Rule patterns | `regex`. It has no lookaround or backreferences, unlike the JavaScript rules it replaces | RDNS-4 |
 | Password hashes | `bcrypt`, to keep existing hashes valid | RDNS-6 |
 | Allocator | Default one, or `mimalloc` if fragmentation breaks the budget | RDNS-7 |
 

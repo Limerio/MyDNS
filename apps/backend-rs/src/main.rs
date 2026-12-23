@@ -8,9 +8,11 @@ use std::{
 
 use mydns::{
     api,
+    blocklists::Blocklists,
     config::Config,
     db,
     dns::{Engine, Server},
+    filter::{Filter, RuleSet},
 };
 use tokio::{
     net::TcpListener,
@@ -38,7 +40,7 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<(), Box<dyn Error>> {
+async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
     // Before anything slow: a database that does not answer can hold up startup.
     let mut shutdown = Box::pin(shutdown_signal()?);
 
@@ -69,8 +71,14 @@ async fn run() -> Result<(), Box<dyn Error>> {
     .await?;
     info!(backend = %config.database.backend(), "storage ready");
 
+    let filter = Arc::new(Filter::default());
+    filter.set_rules(RuleSet::new(&storage.rules(None).await?));
+    let blocklists = Blocklists::new(storage.clone(), filter.clone(), &config.data_dir)?;
+    blocklists.load().await?;
+
     let (events, _) = mpsc::channel(1);
-    let engine = Arc::new(Engine::new(settings, Box::new(|_| None), events));
+    let check = move |domain: &str| filter.check(domain).reason;
+    let engine = Arc::new(Engine::new(settings, Box::new(check), events));
     let dns = Server::bind(config.dns_addr)
         .await
         .map_err(|err| format!("cannot listen for DNS on {}: {err}", config.dns_addr))?;
@@ -79,6 +87,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let dns = tokio::spawn(dns.run(engine, async {
         let _ = stopped.await;
     }));
+    let schedule = tokio::spawn(async move { blocklists.run_schedule().await });
 
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.http_port)).await?;
     info!(addr = %listener.local_addr()?, "http server listening");
@@ -86,6 +95,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .with_graceful_shutdown(shutdown)
         .await?;
 
+    schedule.abort();
     let _ = stop.send(());
     dns.await?;
     storage.close().await;

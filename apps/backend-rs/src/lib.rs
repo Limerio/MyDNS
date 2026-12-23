@@ -4,6 +4,7 @@
 //! Raspberry Pi 3B budgets they have to respect.
 
 pub mod api;
+pub mod blocklists;
 pub mod config;
 pub mod db;
 pub mod dns;
