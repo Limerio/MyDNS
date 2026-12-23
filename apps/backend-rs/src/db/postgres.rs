@@ -1,7 +1,14 @@
-use async_trait::async_trait;
-use sqlx::PgPool;
+use sqlx::{
+    PgPool, Postgres,
+    postgres::{PgPoolOptions, PgRow},
+};
 
-use super::{Storage, StorageError};
+use super::{
+    StorageError,
+    sql::{impl_sql_storage, migrator},
+};
+
+const MAX_CONNECTIONS: u32 = 5;
 
 pub struct PostgresStorage {
     pool: PgPool,
@@ -9,22 +16,24 @@ pub struct PostgresStorage {
 
 impl PostgresStorage {
     pub async fn connect(url: &str) -> Result<Self, StorageError> {
-        let pool = PgPool::connect(url).await.map_err(StorageError::new)?;
+        let pool = PgPoolOptions::new()
+            .max_connections(MAX_CONNECTIONS)
+            .connect(url)
+            .await
+            .map_err(StorageError::new)?;
+        migrator(include_str!("../../migrations/postgres/0001_init.sql"))
+            .run(&pool)
+            .await
+            .map_err(StorageError::new)?;
         Ok(Self { pool })
     }
 }
 
-#[async_trait]
-impl Storage for PostgresStorage {
-    async fn ping(&self) -> Result<(), StorageError> {
-        sqlx::query("SELECT 1")
-            .execute(&self.pool)
-            .await
-            .map_err(StorageError::new)?;
-        Ok(())
-    }
-
-    async fn close(&self) {
-        self.pool.close().await;
-    }
-}
+impl_sql_storage!(
+    PostgresStorage,
+    Postgres,
+    PgRow,
+    regex = "~",
+    greatest = "GREATEST",
+    least = "LEAST"
+);

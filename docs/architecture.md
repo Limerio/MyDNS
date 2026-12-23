@@ -2,7 +2,7 @@
 
 The Rust backend in `apps/backend-rs` will replace the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
 
-Today the crate loads its configuration, opens the database, serves `GET /health` and shuts down cleanly. It does not answer DNS queries yet. `deploy/` still ships the Node backend.
+Today the crate loads its configuration, opens and seeds the database, serves `GET /health` and shuts down cleanly. It does not answer DNS queries yet. `deploy/` still ships the Node backend.
 
 | Area | Ticket |
 |---|---|
@@ -45,11 +45,16 @@ Today the crate loads its configuration, opens the database, serves `GET /health
 | `postgres` | `sqlx` | `DATABASE_URL` | An existing PostgreSQL server |
 | `mongodb` | `mongodb` | `MONGODB_URI` | Existing MyDNS data |
 
-Startup fails if the database does not answer. The trait covers only `ping` and `close` for now. RDNS-2 adds one method per operation in `apps/backend/src/db/repositories.ts`, with these constraints:
+Startup fails if the database does not answer. `connect` also applies the schema: SQL migrations from `apps/backend-rs/migrations` for SQLite and PostgreSQL, indexes for MongoDB. `db::seed` then adds the default settings, the default blocklists and the admin account when they are missing.
 
-- Methods take and return MyDNS types, never rows or documents. `StorageError` hides the driver error for the same reason.
+- Methods take and return the types in `model`, never rows or documents. `StorageError` hides the driver error for the same reason.
+- SQLite and PostgreSQL share one implementation, the macro in `db/sql.rs`. Only the regular expression operator and the `MIN`/`MAX` functions differ.
 - Writes on the query path are batched. Inserting one row per query would wear out an SD card.
-- Log retention is an explicit operation. MongoDB can expire documents with a TTL index, SQLite and PostgreSQL cannot.
+- SQL tables store times as milliseconds since 1970. MongoDB keeps the document shape and indexes of the Node backend, so both can read the same database.
+- `prune_query_logs` applies the log retention. On MongoDB it also keeps the TTL index of the Node backend in step, otherwise an old index would keep deleting logs after the retention is raised.
+- The domain filter is a case-insensitive regular expression on every backend, as in the Node backend.
+
+`tests/storage.rs` runs the same contract tests on the three backends. `pnpm rust:test` covers SQLite, `pnpm rust:test:db` starts PostgreSQL and MongoDB in Docker and covers all three.
 
 MongoDB 4.4.18 is the last release that runs on the Pi 3B's ARMv8.0 cores, so the driver must keep supporting MongoDB 4.4. PostgreSQL and MongoDB memory is not part of the budget below. On a Pi 3B, run them on another machine.
 

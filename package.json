@@ -17,6 +17,7 @@
     "rust:build": "cargo build --release --locked",
     "rust:check": "cargo check --workspace --all-targets --locked",
     "rust:test": "cargo test --workspace --locked",
+    "rust:test:db": "./scripts/test-db.sh",
     "rust:lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings"
   },
   "devDependencies": {

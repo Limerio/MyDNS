@@ -1,16 +1,20 @@
-use std::path::Path;
+use std::{path::Path, time::Duration};
 
-use async_trait::async_trait;
 use sqlx::{
-    SqlitePool,
-    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
+    Sqlite, SqlitePool,
+    sqlite::{
+        SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow, SqliteSynchronous,
+    },
 };
 
-use super::{Storage, StorageError};
+use super::{
+    StorageError,
+    sql::{impl_sql_storage, migrator},
+};
 
-/// Each connection has its own page cache, 2 MB by default, so this caps them at
-/// the 8 MB that `docs/architecture.md` allows.
 const MAX_CONNECTIONS: u32 = 4;
+const CACHE_SIZE_KIB: &str = "-2048";
+const BUSY_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub struct SqliteStorage {
     pool: SqlitePool,
@@ -24,27 +28,30 @@ impl SqliteStorage {
         let options = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
-            .journal_mode(SqliteJournalMode::Wal);
+            .journal_mode(SqliteJournalMode::Wal)
+            .synchronous(SqliteSynchronous::Normal)
+            .busy_timeout(BUSY_TIMEOUT)
+            .pragma("cache_size", CACHE_SIZE_KIB)
+            .pragma("temp_store", "MEMORY")
+            .with_regexp();
         let pool = SqlitePoolOptions::new()
             .max_connections(MAX_CONNECTIONS)
             .connect_with(options)
+            .await
+            .map_err(StorageError::new)?;
+        migrator(include_str!("../../migrations/sqlite/0001_init.sql"))
+            .run(&pool)
             .await
             .map_err(StorageError::new)?;
         Ok(Self { pool })
     }
 }
 
-#[async_trait]
-impl Storage for SqliteStorage {
-    async fn ping(&self) -> Result<(), StorageError> {
-        sqlx::query("SELECT 1")
-            .execute(&self.pool)
-            .await
-            .map_err(StorageError::new)?;
-        Ok(())
-    }
-
-    async fn close(&self) {
-        self.pool.close().await;
-    }
-}
+impl_sql_storage!(
+    SqliteStorage,
+    Sqlite,
+    SqliteRow,
+    regex = "REGEXP",
+    greatest = "MAX",
+    least = "MIN"
+);

@@ -51,6 +51,12 @@ async fn run() -> Result<(), Box<dyn Error>> {
             return Ok(());
         }
     };
+    db::seed(
+        &*storage,
+        &config.admin_username,
+        config.admin_password.expose(),
+    )
+    .await?;
     info!(backend = %config.database.backend(), "storage ready");
     warn!("DNS engine not implemented yet, not listening for queries");
 

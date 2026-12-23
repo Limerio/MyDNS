@@ -27,10 +27,7 @@ struct Health {
 }
 
 async fn health(State(storage): State<Arc<dyn Storage>>) -> (StatusCode, Json<Health>) {
-    let mongo = matches!(
-        tokio::time::timeout(PING_TIMEOUT, storage.ping()).await,
-        Ok(Ok(()))
-    );
+    let mongo = answers(storage.ping()).await;
     let (code, status) = if mongo {
         (StatusCode::OK, "ok")
     } else {
@@ -43,4 +40,18 @@ async fn health(State(storage): State<Arc<dyn Storage>>) -> (StatusCode, Json<He
         mongo,
     };
     (code, Json(health))
+}
+
+async fn answers<E>(ping: impl Future<Output = Result<(), E>>) -> bool {
+    matches!(tokio::time::timeout(PING_TIMEOUT, ping).await, Ok(Ok(())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::answers;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_database_that_hangs_does_not_answer() {
+        assert!(!answers(std::future::pending::<Result<(), ()>>()).await);
+    }
 }

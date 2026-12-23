@@ -33,6 +33,7 @@ Le backend Rust (`apps/backend-rs`) est en cours de réécriture et ne répond p
 ```bash
 pnpm rust:check
 pnpm rust:test
+pnpm rust:test:db    # tests de stockage sur SQLite, PostgreSQL et MongoDB (Docker)
 pnpm rust:lint
 pnpm rust:build
 DATA_DIR=./data pnpm rust:dev
