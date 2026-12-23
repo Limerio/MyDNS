@@ -1,6 +1,6 @@
 //! HTTP server: REST API, live WebSocket and the React app.
 //!
-//! The Node backend and `packages/shared` define the contract.
+//! `packages/shared` describes the contract to the frontend.
 
 mod auth;
 mod live;

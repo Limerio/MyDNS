@@ -15,7 +15,6 @@ Alternative locale à Pi-hole / AdGuard Home — serveur DNS filtrant self-hoste
 
 - [Node.js](https://nodejs.org) ≥ 20 (22 LTS recommandé)
 - [pnpm](https://pnpm.io/installation) 12
-- MongoDB (local ou Docker), pour le backend Node seulement
 
 pnpm installe aussi la toolchain Rust et les crates : `rustup` n'est pas nécessaire.
 
@@ -23,12 +22,13 @@ pnpm installe aussi la toolchain Rust et les crates : `rustup` n'est pas nécess
 
 ```bash
 pnpm install
-pnpm build          # shared, frontend et backend Node
+pnpm build          # shared et frontend
 pnpm typecheck
-pnpm dev:all        # backend Node (port 3000) + frontend (port 5173)
+pnpm dev:all        # backend (port 3000, DNS 5300, données dans ./data) + frontend (port 5173)
+pnpm start          # le même backend, compilé en mode release
 ```
 
-Le backend Rust (`apps/backend-rs`) remplace le backend Node avec la même API et la même interface. Voir [docs/architecture.md](docs/architecture.md).
+Le backend est dans `apps/backend-rs`. Voir [docs/architecture.md](docs/architecture.md).
 
 ```bash
 pnpm rust:check
@@ -36,9 +36,7 @@ pnpm rust:test
 pnpm rust:test:db    # tests de stockage sur SQLite, PostgreSQL et MongoDB (Docker)
 pnpm rust:lint
 pnpm rust:build
-pnpm rust:parity     # compare les réponses des backends Node et Rust (Docker)
-pnpm test:e2e        # les 9 pages dans un navigateur, sur le backend Rust
-DATA_DIR=./data DNS_PORT=5353 pnpm rust:dev   # interface sur le port 3000 après pnpm build
+pnpm test:e2e        # les 9 pages dans un navigateur, sur le vrai backend
 ```
 
 ## Production
@@ -60,7 +58,7 @@ Installation sur un Raspberry Pi, avec Docker ou systemd : [docs/raspberry-pi.md
 - Logs DNS écrits par lots, sans ralentir les réponses
 - SPA React servie par le même processus
 
-Détails et différences avec le backend Node : [docs/architecture.md](docs/architecture.md). Comparaison des performances : [docs/benchmarks.md](docs/benchmarks.md).
+Détails : [docs/architecture.md](docs/architecture.md). Performances : [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Configuration
 
@@ -69,17 +67,12 @@ Détails et différences avec le backend Node : [docs/architecture.md](docs/arch
 | `ADMIN_USERNAME` | `admin` | Identifiant admin |
 | `ADMIN_PASSWORD` | `changeme` | Mot de passe admin |
 | `JWT_SECRET` | `dev-secret-change-me` | Secret sessions, à changer |
-| `DNS_PORT` | `53` (Node : `5353`) | Port DNS |
+| `DNS_PORT` | `53` | Port DNS |
 | `DNS_BIND` | `0.0.0.0` | Adresse d'écoute DNS |
 | `HTTP_PORT` | `3000` | Port interface web |
-| `DATA_DIR` | `/data` (Node : `./data`) | Dossier des données |
-| `MONGODB_URI` | `mongodb://localhost:27017/mydns` | Connexion MongoDB |
-
-Backend Rust uniquement (Node n'utilise que MongoDB) :
-
-| Variable | Défaut | Description |
-|----------|--------|-------------|
+| `DATA_DIR` | `/data` | Dossier des données |
 | `DB_BACKEND` | `sqlite` | `sqlite`, `postgres` ou `mongodb` |
 | `DATABASE_URL` | — | Connexion PostgreSQL, obligatoire avec `postgres` |
+| `MONGODB_URI` | `mongodb://localhost:27017/mydns` | Connexion MongoDB, avec `mongodb` |
 | `FRONTEND_DIR` | `apps/frontend/dist` | Dossier de l'interface compilée |
 | `RUST_LOG` | `info` | Niveau de logs |

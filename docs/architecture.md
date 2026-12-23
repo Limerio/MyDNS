@@ -1,6 +1,8 @@
 # Rust backend architecture
 
-The Rust backend in `apps/backend-rs` replaces the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
+The backend is `apps/backend-rs`, the React app `apps/frontend`. `packages/shared` holds the TypeScript types of the HTTP API and WebSocket messages.
+
+This backend replaced an earlier one written in Node, since removed. The comparisons with Node below explain what changes for an installation that comes from it.
 
 | Area | Ticket |
 |---|---|
@@ -110,7 +112,7 @@ The 24 h overview, the timeline and the top lists still read the logs, which kee
 
 ## HTTP API
 
-`api` serves the REST API, `/ws/live` and the React app from `FRONTEND_DIR`. `scripts/parity.mjs` sends the same 80 requests and DNS queries to both backends and compares status, headers and bodies. Validation errors have the text and shape that `zod` gives.
+`api` serves the REST API, `/ws/live` and the React app from `FRONTEND_DIR`. Validation errors have the text and shape that `zod` gives.
 
 Where the Node backend answers 500, the Rust one gives a proper status:
 

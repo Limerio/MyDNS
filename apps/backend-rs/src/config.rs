@@ -25,7 +25,7 @@ const PUBLIC_SECRETS: [&str; 4] = [
 #[derive(Debug)]
 pub struct Config {
     pub dns_addr: SocketAddr,
-    /// The HTTP server always listens on every interface, like the Node backend.
+    /// The HTTP server always listens on every interface.
     pub http_port: u16,
     pub data_dir: PathBuf,
     /// The built React app.

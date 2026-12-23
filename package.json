@@ -6,22 +6,20 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "pnpm --filter @mydns/backend run dev",
+    "dev": "DATA_DIR=${DATA_DIR:-./data} DNS_PORT=${DNS_PORT:-5300} cargo run --locked --bin mydns",
     "dev:frontend": "pnpm --filter @mydns/frontend run dev",
     "dev:all": "concurrently \"pnpm run dev\" \"pnpm run dev:frontend\"",
-    "build": "pnpm run build:shared && pnpm --filter @mydns/frontend run build && pnpm --filter @mydns/backend run build",
+    "build": "pnpm run build:shared && pnpm --filter @mydns/frontend run build",
     "build:shared": "pnpm --filter @mydns/shared run build",
-    "start": "pnpm --filter @mydns/backend run start",
-    "typecheck": "pnpm run build:shared && pnpm --filter @mydns/backend run typecheck && pnpm --filter @mydns/frontend run typecheck",
+    "start": "DATA_DIR=${DATA_DIR:-./data} DNS_PORT=${DNS_PORT:-5300} cargo run --release --locked --bin mydns",
+    "typecheck": "pnpm run build:shared && pnpm --filter @mydns/frontend run typecheck",
     "build:pi": "./scripts/build-pi.sh",
     "bench": "node bench/run.mjs",
-    "rust:dev": "cargo run",
     "rust:build": "cargo build --release --locked",
     "rust:check": "cargo check --workspace --all-targets --locked",
     "rust:test": "cargo test --workspace --locked",
     "rust:test:db": "./scripts/test-db.sh",
     "test:e2e": "pnpm run build && cargo build --locked && pnpm --filter @mydns/e2e run test",
-    "rust:parity": "pnpm run build && cargo build --locked && node scripts/parity.mjs",
     "rust:lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings"
   },
   "devDependencies": {

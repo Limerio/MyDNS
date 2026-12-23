@@ -4,6 +4,8 @@ Measured with `pnpm bench` on 2026-12-23: an Apple M5 running Docker 29.8 (OrbSt
 
 Both backends used the same lists, the same local upstream and no rate limit. Node used MongoDB 4.4, Rust its built-in SQLite.
 
+The Node backend has since been removed, so its columns are a historical record: `pnpm bench` now measures only Rust.
+
 ## Results
 
 "Default lists" are Steven Black and OISD Big, 309,000 entries. "Without wildcards" is Steven Black alone.

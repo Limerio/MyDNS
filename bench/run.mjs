@@ -47,7 +47,6 @@ const LISTS = {
 const DEFAULT_ONLY = ["rust-mongodb"];
 const LIST_SETS = { default: ["hosts", "oisd"], "hosts-only": ["hosts"] };
 const VARIANTS = {
-  node: { image: "mydns-node", database: "mongodb" },
   "rust-sqlite": { image: "mydns", database: "sqlite" },
   "rust-mongodb": { image: "mydns", database: "mongodb" },
 };
@@ -70,7 +69,7 @@ function checkDisk() {
 const remove = (...names) => docker("rm", "-f", "-v", ...names).catch(() => {});
 const container = (name) => `${PREFIX}-${name}`;
 
-const IMAGES = ["mydns", "mydns-load", "mydns-node"];
+const IMAGES = ["mydns", "mydns-load"];
 
 async function pinImages() {
   for (const image of IMAGES) await docker("create", "--name", container(`pin-${image}`), image);
@@ -84,7 +83,6 @@ async function build() {
     });
   await stream("build", "-f", "deploy/Dockerfile", "-t", "mydns", ".");
   await stream("build", "-f", "deploy/Dockerfile", "--target", "load", "-t", "mydns-load", ".");
-  await stream("build", "-f", "bench/node.Dockerfile", "-t", "mydns-node", ".");
 }
 
 async function downloadLists() {
@@ -183,7 +181,6 @@ async function startServer({ image, database }) {
     DATA_DIR: "/data",
     ADMIN_PASSWORD: PASSWORD,
     JWT_SECRET: "benchmark",
-    NODE_ENV: "production",
     DB_BACKEND: database,
     MONGODB_URI: `mongodb://${container("mongo")}:27017/mydns`,
   };
