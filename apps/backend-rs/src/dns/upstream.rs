@@ -10,13 +10,17 @@ use tokio::{
     net::{TcpStream, UdpSocket},
     sync::oneshot,
     task::AbortHandle,
-    time::{Duration, timeout},
+    time::{Duration, Instant, timeout},
 };
 use tracing::warn;
 
 use super::wire::{self, Query};
 
 const TIMEOUT: Duration = Duration::from_secs(3);
+/// More than one, so that a single lost packet does not move queries to an
+/// upstream that may answer differently.
+const FAILURES_BEFORE_SKIP: u32 = 3;
+const RETRY_INTERVAL: Duration = Duration::from_secs(30);
 const SOCKETS_PER_UPSTREAM: usize = 4;
 const MAX_UDP_RESPONSE: usize = 65_535;
 const DNS_PORT: u16 = 53;
@@ -51,6 +55,7 @@ impl Resolver {
                     name: name.as_str().into(),
                     address: address?,
                     slots: Default::default(),
+                    health: Mutex::default(),
                 })
             })
             .collect();
@@ -58,8 +63,14 @@ impl Resolver {
     }
 
     pub async fn resolve(&self, query: &Query<'_>) -> Option<Resolved> {
-        for upstream in &self.upstreams {
-            if let Ok(Ok(response)) = timeout(TIMEOUT, upstream.exchange(query)).await {
+        let (usable, failing): (Vec<_>, Vec<_>) = self
+            .upstreams
+            .iter()
+            .partition(|upstream| lock(&upstream.health).is_usable());
+        for upstream in usable.into_iter().chain(failing) {
+            let result = timeout(TIMEOUT, upstream.exchange(query)).await;
+            lock(&upstream.health).record(matches!(result, Ok(Ok(_))));
+            if let Ok(Ok(response)) = result {
                 return Some(Resolved {
                     response,
                     upstream: upstream.name.clone(),
@@ -70,10 +81,45 @@ impl Resolver {
     }
 }
 
+#[derive(Default)]
+struct Health {
+    failures: u32,
+    retry_at: Option<Instant>,
+}
+
+impl Health {
+    /// Whether to ask this upstream before the failing ones. Once per
+    /// `RETRY_INTERVAL` a single query gets `true` for a failing upstream, to
+    /// find out whether it is back.
+    fn is_usable(&mut self) -> bool {
+        let now = Instant::now();
+        match self.retry_at {
+            Some(retry_at) if now < retry_at => false,
+            Some(_) => {
+                self.retry_at = Some(now + RETRY_INTERVAL);
+                true
+            }
+            None => true,
+        }
+    }
+
+    fn record(&mut self, answered: bool) {
+        if answered {
+            *self = Self::default();
+            return;
+        }
+        self.failures = self.failures.saturating_add(1);
+        if self.failures >= FAILURES_BEFORE_SKIP {
+            self.retry_at = Some(Instant::now() + RETRY_INTERVAL);
+        }
+    }
+}
+
 struct Upstream {
     name: Arc<str>,
     address: SocketAddr,
     slots: [Mutex<Option<Arc<Channel>>>; SOCKETS_PER_UPSTREAM],
+    health: Mutex<Health>,
 }
 
 impl Upstream {
@@ -282,6 +328,26 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test(start_paused = true)]
+    async fn a_failing_upstream_is_skipped_and_retried_by_one_query_at_a_time() {
+        let mut health = Health::default();
+        for _ in 1..FAILURES_BEFORE_SKIP {
+            health.record(false);
+            assert!(health.is_usable());
+        }
+        health.record(false);
+        assert!(!health.is_usable());
+
+        tokio::time::advance(RETRY_INTERVAL).await;
+        assert!(health.is_usable());
+        assert!(!health.is_usable());
+
+        health.record(true);
+        assert!(health.is_usable());
+        health.record(false);
+        assert!(health.is_usable());
+    }
 
     const QUERY: [u8; 19] = [0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, b'a', 0, 0, 1, 0, 1];
 

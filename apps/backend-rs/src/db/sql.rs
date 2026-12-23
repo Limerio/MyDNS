@@ -723,11 +723,21 @@ macro_rules! impl_sql_storage {
                 }
 
                 async fn timeline(&self, since: Timestamp) -> Result<Vec<TimelinePoint>> {
-                    let rows = sqlx::query(
-                        "SELECT time / 3600000 * 3600000 AS hour, COUNT(*) AS total, \
-                         COUNT(*) FILTER (WHERE action = 'blocked') AS blocked \
-                         FROM query_logs WHERE time >= $1 GROUP BY 1 ORDER BY 1",
-                    )
+                    // Jumps from hour to hour and counts each one in the indexes.
+                    // GROUP BY on the hour would sort every row of the period.
+                    let rows = sqlx::query(concat!(
+                        "WITH RECURSIVE hours (hour) AS (",
+                        "SELECT MIN(time) / 3600000 * 3600000 FROM query_logs WHERE time >= $1 ",
+                        "UNION ALL ",
+                        "SELECT (SELECT MIN(time) / 3600000 * 3600000 FROM query_logs ",
+                        "WHERE time >= hour + 3600000) FROM hours WHERE hour IS NOT NULL) ",
+                        "SELECT hour, ",
+                        "(SELECT COUNT(*) FROM query_logs WHERE time >= ", $greatest,
+                        "(hour, $1) AND time < hour + 3600000) AS total, ",
+                        "(SELECT COUNT(*) FROM query_logs WHERE action = 'blocked' AND time >= ",
+                        $greatest, "(hour, $1) AND time < hour + 3600000) AS blocked ",
+                        "FROM hours WHERE hour IS NOT NULL ORDER BY hour",
+                    ))
                     .bind(since.as_millis())
                     .fetch_all(&self.pool)
                     .await

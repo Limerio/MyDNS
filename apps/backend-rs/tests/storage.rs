@@ -476,6 +476,12 @@ async fn statistics_aggregate_logs(db: Database) {
             "old.example",
             QueryAction::Blocked,
         ),
+        at(
+            previous.minus_millis(5 * Timestamp::HOUR_MS),
+            "10.0.0.9",
+            "older.example",
+            QueryAction::Allowed,
+        ),
     ];
     db.storage.insert_query_logs(&logs).await.unwrap();
 
@@ -486,22 +492,28 @@ async fn statistics_aggregate_logs(db: Database) {
         clients: 2,
     };
     assert_eq!(totals, expected);
-    let timeline = db.storage.timeline(previous).await.unwrap();
+    let point = |hours_ago, total, blocked| TimelinePoint {
+        hour: hour.minus_millis(hours_ago * Timestamp::HOUR_MS),
+        total,
+        blocked,
+    };
+    let timeline = async |since| db.storage.timeline(since).await.unwrap();
+    assert_eq!(timeline(previous).await, [point(1, 2, 1), point(0, 2, 0)]);
     assert_eq!(
-        timeline,
+        timeline(previous.minus_millis(1)).await,
+        [point(2, 1, 1), point(1, 2, 1), point(0, 2, 0)]
+    );
+    assert_eq!(timeline(previous.minus_millis(-1)).await, [point(0, 2, 0)]);
+    assert_eq!(
+        timeline(Timestamp::from_millis(0)).await,
         [
-            TimelinePoint {
-                hour: previous,
-                total: 2,
-                blocked: 1
-            },
-            TimelinePoint {
-                hour,
-                total: 2,
-                blocked: 0
-            },
+            point(6, 1, 0),
+            point(2, 1, 1),
+            point(1, 2, 1),
+            point(0, 2, 0)
         ]
     );
+    assert_eq!(timeline(hour.minus_millis(-1)).await, []);
     let domain = |domain: &str, count| DomainCount {
         domain: domain.into(),
         count,

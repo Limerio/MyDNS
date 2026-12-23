@@ -193,6 +193,26 @@ async fn fails_over_when_an_upstream_is_silent_or_closed() {
 }
 
 #[tokio::test]
+async fn stops_waiting_for_an_upstream_that_never_answers() {
+    let silent = FakeUpstream::silent().await;
+    let working = FakeUpstream::answering(300).await;
+    let server = serve(settings(&[&silent, &working])).await;
+    let ask = async |n: usize| {
+        let request = query(&format!("host{n}.example"), RecordType::A);
+        assert_eq!(addresses(&ask_udp(server.address, &request).await).len(), 1);
+    };
+
+    tokio::join!(ask(0), ask(1), ask(2));
+    let started = Instant::now();
+    for n in 3..20 {
+        ask(n).await;
+    }
+    assert!(started.elapsed() < Duration::from_secs(1));
+    assert_eq!(silent.queries(), 3);
+    assert_eq!(working.queries(), 20);
+}
+
+#[tokio::test]
 async fn refuses_when_no_upstream_answers() {
     let mut config = settings(&[]);
     config.upstreams = vec!["127.0.0.1:1".into(), "not an address".into()];

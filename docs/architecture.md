@@ -84,6 +84,8 @@ It differs from the Node backend where that one gives wrong answers:
 
 An upstream is an IP address, with an optional port: `1.1.1.1`, `1.1.1.1:5353` or `[2606:4700:4700::1111]:53`. Host names are ignored with a warning. If every upstream fails the answer is `REFUSED`, as in the Node backend.
 
+Upstreams are asked in order, with a timeout of 3 seconds each. After 3 failures in a row an upstream is asked last, so a dead one does not add 3 seconds to every query. Every 30 seconds one query tries it first again, and an answer restores its place.
+
 ## Filtering
 
 The domain index is one byte array holding every distinct domain once, plus an open-addressing table of offsets into it. A lookup hashes the queried name from its end and probes the table at each label, so its cost depends on the length of the name and not on the size of the lists. The Node backend compares each query with every wildcard entry, 217,600 of them in OISD Big.
@@ -106,7 +108,7 @@ Rules are ordered by `priority`, highest first. At equal priority `allow` wins o
 
 `Maintenance` rolls up the current and the previous hour into `stats_hourly` every 5 minutes, and deletes expired logs every hour. The Node backend only rolls up the current hour, so it loses up to 5 minutes at the end of each one.
 
-The 24 h overview, the timeline and the top lists still read the logs, which keeps them exact. The index on `(time, action, client_ip)` covers the overview and the timeline.
+The 24 h overview, the timeline and the top lists still read the logs, which keeps them exact. The index on `(time, action, client_ip)` covers the overview and the timeline. The timeline counts one index range per hour: grouping by hour sorted every row and was 8 times slower on 3.5 million rows.
 
 `LiveBus` sends at most 100 queries per second to WebSocket clients, like the Node backend. It does no work when nobody is connected.
 
