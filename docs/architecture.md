@@ -114,7 +114,7 @@ The 24 h overview, the timeline and the top lists still read the logs, which kee
 
 ## HTTP API
 
-`api` serves the REST API, `/ws/live` and the React app from `FRONTEND_DIR`. Validation errors have the text and shape that `zod` gives.
+`api` serves the REST API, `/ws/live` and the React app from `FRONTEND_DIR`. Responses other than fonts and images are gzipped on the fly when the client accepts it. Validation errors have the text and shape that `zod` gives.
 
 Where the Node backend answers 500, the Rust one gives a proper status:
 

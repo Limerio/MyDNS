@@ -25,7 +25,13 @@ use axum::{
 use serde::Serialize;
 use serde_json::{Value, json};
 use tokio::{sync::Semaphore, time::Instant};
-use tower_http::services::{ServeDir, ServeFile};
+use tower_http::{
+    compression::{
+        CompressionLayer,
+        predicate::{DefaultPredicate, NotForContentType, Predicate},
+    },
+    services::{ServeDir, ServeFile},
+};
 use tracing::error;
 
 use self::validate::FieldErrors;
@@ -104,11 +110,16 @@ pub fn router(services: Services) -> Router {
     };
     let index = ServeFile::new(services.frontend_dir.join("index.html"));
     let frontend = ServeDir::new(services.frontend_dir).fallback(index);
+    // Browsers only accept brotli over HTTPS, and MyDNS is mostly opened over plain HTTP.
+    // Font files are compressed already.
+    let gzip = CompressionLayer::new()
+        .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("font/")));
     Router::new()
         .route("/health", get(health))
         .route("/ws/live", get(live::live))
         .nest("/api", api(&state))
         .fallback_service(frontend)
+        .layer(gzip)
         .layer(from_fn(security_headers))
         .with_state(state)
 }

@@ -1,5 +1,6 @@
-use std::time::Duration;
+use std::{io::Read, time::Duration};
 
+use flate2::read::GzDecoder;
 use futures_util::StreamExt;
 use hickory_proto::{op::ResponseCode, rr::RecordType};
 use mydns::{
@@ -478,6 +479,43 @@ async fn serves_the_frontend_with_security_headers() {
     assert_eq!(app.get("/api/v1/nothing").await.status, 404);
     let traversal = app.get("/..%2fmydns.db").await;
     assert_eq!(traversal.text, "<!doctype html>app");
+}
+
+#[tokio::test]
+async fn text_is_gzipped_for_clients_that_accept_it() {
+    let app = TestApp::start().await;
+    let script = "console.log('mydns');".repeat(500);
+    let assets = app.dir.path().join("www/assets");
+    std::fs::write(assets.join("big.js"), &script).unwrap();
+    std::fs::write(assets.join("font.woff2"), &script).unwrap();
+    let get = async |path: &str, encoding: &str| {
+        let request = app.http.get(format!("{}{path}", app.url));
+        let request = request
+            .bearer_auth(&app.token)
+            .header("accept-encoding", encoding);
+        request.send().await.unwrap()
+    };
+
+    let settings = app.get("/api/v1/settings").await.text;
+    for (path, expected) in [("/assets/big.js", &script), ("/api/v1/settings", &settings)] {
+        let zipped = get(path, "gzip, deflate").await;
+        assert_eq!(zipped.headers()["content-encoding"], "gzip", "{path}");
+        assert_eq!(zipped.headers()["vary"], "accept-encoding", "{path}");
+        assert_eq!(zipped.headers()["x-content-type-options"], "nosniff");
+        let body = zipped.bytes().await.unwrap();
+        assert!(body.len() < expected.len(), "{path}");
+        let mut text = String::new();
+        GzDecoder::new(&body[..]).read_to_string(&mut text).unwrap();
+        assert_eq!(&text, expected);
+
+        let plain = get(path, "identity").await;
+        assert!(!plain.headers().contains_key("content-encoding"), "{path}");
+        assert_eq!(&plain.text().await.unwrap(), expected);
+    }
+
+    let font = get("/assets/font.woff2", "gzip").await;
+    assert_eq!(font.headers()["content-type"], "font/woff2");
+    assert!(!font.headers().contains_key("content-encoding"));
 }
 
 #[tokio::test]
