@@ -13,6 +13,7 @@ export default defineConfig({
     "mydns/no-comments": "error",
     "mydns/no-switch": "error",
     "mydns/arrow-functions-only": "error",
+    "react/prefer-function-component": "error",
     "unicorn/consistent-date-clone": "error",
     "jsx-a11y/alt-text": "error",
     "import/no-cycle": "error",
