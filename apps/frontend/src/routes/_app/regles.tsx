@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { Rule } from "@mydns/shared";
+import type { PatternType, Rule, RuleType } from "@mydns/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
+import { OptionSelect } from "@/components/OptionSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,10 +13,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
 
-const detectPatternType = (
-  pattern: string,
-  selected: "exact" | "wildcard" | "regex",
-): "exact" | "wildcard" | "regex" => {
+const RULE_TYPES = [
+  { value: "deny", label: "Bloquer" },
+  { value: "allow", label: "Autoriser" },
+] as const;
+
+const PATTERN_TYPES = [
+  { value: "exact", label: "Exact" },
+  { value: "wildcard", label: "Wildcard (*.example.com)" },
+  { value: "regex", label: "Regex" },
+] as const;
+
+const detectPatternType = (pattern: string, selected: PatternType): PatternType => {
   if (selected !== "exact") return selected;
   if (pattern.startsWith("*.") || pattern.startsWith("/"))
     return pattern.startsWith("/") ? "regex" : "wildcard";
@@ -60,8 +69,8 @@ const Count = ({ rules }: { rules: unknown[] | undefined }) => {
 const RulesPage = () => {
   const [pattern, setPattern] = useState("");
   const [comment, setComment] = useState("");
-  const [type, setType] = useState<"allow" | "deny">("deny");
-  const [patternType, setPatternType] = useState<"exact" | "wildcard" | "regex">("exact");
+  const [type, setType] = useState<RuleType>("deny");
+  const [patternType, setPatternType] = useState<PatternType>("exact");
 
   const { data: allowRules } = useQuery(rulesQuery("allow"));
   const { data: denyRules } = useQuery(rulesQuery("deny"));
@@ -104,28 +113,21 @@ const RulesPage = () => {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-2">
               <Label htmlFor="rule-type">Type</Label>
-              <select
+              <OptionSelect
                 id="rule-type"
                 value={type}
-                onChange={(e) => setType(e.target.value as "allow" | "deny")}
-                className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
-              >
-                <option value="deny">Bloquer</option>
-                <option value="allow">Autoriser</option>
-              </select>
+                options={RULE_TYPES}
+                onValueChange={setType}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="rule-format">Format</Label>
-              <select
+              <OptionSelect
                 id="rule-format"
                 value={patternType}
-                onChange={(e) => setPatternType(e.target.value as "exact" | "wildcard" | "regex")}
-                className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
-              >
-                <option value="exact">Exact</option>
-                <option value="wildcard">Wildcard (*.example.com)</option>
-                <option value="regex">Regex</option>
-              </select>
+                options={PATTERN_TYPES}
+                onValueChange={setPatternType}
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="rule-pattern">Domaine / motif</Label>

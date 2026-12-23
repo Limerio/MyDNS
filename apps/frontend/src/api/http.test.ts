@@ -18,7 +18,7 @@ afterEach(() => {
 test("sends the token", async () => {
   const fetchMock = respond(200, []);
   await expect(api.GET("/api/v1/devices")).resolves.toEqual([]);
-  const request = fetchMock.mock.calls[0][0] as Request;
+  const request = new Request(...fetchMock.mock.calls[0]);
   expect(request.headers.get("Authorization")).toBe("Bearer secret");
 });
 

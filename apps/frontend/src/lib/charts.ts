@@ -1,4 +1,6 @@
-import { createElement, lazy, useState, type ComponentType } from "react";
+import { createElement, lazy, useState, type ComponentType, type ReactNode } from "react";
+
+const Render = ({ render }: { render: () => ReactNode }) => render();
 
 const lazyNamed = <K extends string, P extends object>(
   importModule: () => Promise<Record<K, ComponentType<P>>>,
@@ -7,14 +9,19 @@ const lazyNamed = <K extends string, P extends object>(
   let loaded: ComponentType<P> | undefined;
   const load = async () => {
     loaded = (await importModule())[name];
-    return { default: loaded };
   };
-  const Lazy = lazy(load) as unknown as ComponentType<P>;
+  const AfterLoad = lazy(async () => {
+    await load();
+    return { default: Render };
+  });
   const Loadable = (props: P) => {
     "use no memo";
 
-    const [Current] = useState<ComponentType<P>>(() => loaded ?? Lazy);
-    return createElement(Current, props);
+    const [Ready] = useState(() => loaded);
+    if (Ready) return createElement(Ready, props);
+    return createElement(AfterLoad, {
+      render: () => loaded && createElement(loaded, props),
+    });
   };
   return Object.assign(Loadable, { load });
 };

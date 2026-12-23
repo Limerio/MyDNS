@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { login, open } from "./navigation";
-import { MyDns } from "./server";
+import { MyDns, PASSWORD } from "./server";
 
 const mydns = new MyDns();
 const problems: string[] = [];
@@ -56,4 +56,15 @@ test("a refused blocklist shows its error in the form", async ({ page }) => {
   await dialog.getByRole("button", { name: "Créer" }).click();
   await expect(dialog.getByRole("alert")).toContainText("url");
   expect(problems).toEqual([`400 ${mydns.url}/api/v1/blocklists/sources`]);
+});
+
+test("changing the password confirms it on the page", async ({ page }) => {
+  await login(page, mydns.url);
+  await open(page, "Paramètres");
+  await page.getByLabel("Mot de passe actuel").fill(PASSWORD);
+  await page.getByLabel("Nouveau mot de passe").fill(PASSWORD);
+  await page.getByRole("button", { name: "Changer le mot de passe" }).click();
+  await expect(page.getByRole("status")).toHaveText("Mot de passe mis à jour");
+  await expect(page.getByLabel("Mot de passe actuel")).toHaveValue("");
+  expect(problems).toEqual([]);
 });

@@ -7,8 +7,11 @@ import "./index.css";
 import App from "./App";
 import { router } from "@/router";
 
+const container = document.getElementById("root");
+if (!container) throw new Error("Missing #root element");
+
 const render = () => {
-  createRoot(document.getElementById("root")!).render(
+  createRoot(container).render(
     <StrictMode>
       <App />
     </StrictMode>,

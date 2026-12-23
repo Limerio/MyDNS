@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
+const DialogClose = DialogPrimitive.Close;
 
 const DialogContent = ({
   className,
@@ -35,4 +36,16 @@ const DialogTitle = ({
   );
 };
 
-export { Dialog, DialogTrigger, DialogContent, DialogTitle };
+const DialogDescription = ({
+  className,
+  ...props
+}: React.ComponentProps<typeof DialogPrimitive.Description>) => {
+  return (
+    <DialogPrimitive.Description
+      className={cn("mt-3 text-sm text-muted-foreground", className)}
+      {...props}
+    />
+  );
+};
+
+export { Dialog, DialogTrigger, DialogClose, DialogContent, DialogTitle, DialogDescription };

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { SyncStatus } from "@mydns/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
@@ -21,6 +22,12 @@ import {
   updateBlocklistSourceMutation,
 } from "@/api/blocklists";
 import { formatDate, formatNumber } from "@/lib/utils";
+
+const STATUS_VARIANT = {
+  ok: "allowed",
+  error: "blocked",
+  pending: "secondary",
+} as const satisfies Record<SyncStatus, string>;
 
 const BlocklistsPage = () => {
   const [showForm, setShowForm] = useState(false);
@@ -128,17 +135,7 @@ const BlocklistsPage = () => {
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="font-medium">{s.name}</span>
-                  <Badge
-                    variant={
-                      s.lastSyncStatus === "ok"
-                        ? "allowed"
-                        : s.lastSyncStatus === "error"
-                          ? "blocked"
-                          : "secondary"
-                    }
-                  >
-                    {s.lastSyncStatus}
-                  </Badge>
+                  <Badge variant={STATUS_VARIANT[s.lastSyncStatus]}>{s.lastSyncStatus}</Badge>
                 </div>
                 <p className="text-xs text-muted-foreground font-mono truncate max-w-lg">{s.url}</p>
                 <p className="text-xs text-muted-foreground">

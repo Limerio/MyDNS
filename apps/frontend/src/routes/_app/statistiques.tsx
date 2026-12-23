@@ -31,7 +31,7 @@ const StatsPage = () => {
         <p className="text-muted-foreground">Analyse du trafic DNS filtré</p>
       </div>
 
-      <Tabs value={period} onValueChange={(v) => setPeriod(v as StatsPeriod)}>
+      <Tabs value={period} onValueChange={(v) => setPeriod(v === "7d" ? "7d" : "24h")}>
         <TabsList>
           <TabsTrigger value="24h">24 heures</TabsTrigger>
           <TabsTrigger value="7d">7 jours</TabsTrigger>

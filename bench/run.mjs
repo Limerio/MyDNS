@@ -388,21 +388,21 @@ const withCpu = async (action) => {
 };
 
 const sampleMemory = async (action) => {
-  let running = true;
+  const finished = new AbortController();
   const samples = [];
   const sampler = (async () => {
-    while (running) {
+    while (!finished.signal.aborted) {
       samples.push((await processStats("server")).rssMb);
       await sleep(1000);
     }
   })();
   const result = await action();
-  running = false;
+  finished.abort();
   await sampler;
   return { ...result, rssSamplesMb: samples, maxRssMb: Math.max(...samples) };
 };
 
-const median = (runs) => [...runs].sort((a, b) => a.qps - b.qps)[Math.floor(runs.length / 2)];
+const median = (runs) => runs.toSorted((a, b) => a.qps - b.qps)[Math.floor(runs.length / 2)];
 
 const benchmark = async (name, listSet, blockedName) => {
   const variant = VARIANTS[name];
@@ -424,7 +424,7 @@ const benchmark = async (name, listSet, blockedName) => {
   for (let n = 0; n < repetitions; n++) {
     starts.push(await startAndTime(variant, blockedName));
   }
-  result.restartMs = starts.sort((a, b) => a - b)[Math.floor(starts.length / 2)];
+  result.restartMs = starts.toSorted((a, b) => a - b)[Math.floor(starts.length / 2)];
   say(`first start ${result.firstStartMs} ms, restart ${result.restartMs} ms`);
 
   await sleep(settleMs);

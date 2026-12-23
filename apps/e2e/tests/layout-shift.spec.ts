@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { MyDns, PASSWORD } from "./server";
+import { login } from "./navigation";
+import { MyDns } from "./server";
 
 const mydns = new MyDns();
 const MAX_SHIFT = 0.005;
@@ -19,18 +20,16 @@ declare global {
 }
 
 const prepare = async (page: Page) => {
-  const login = await page.request.post(`${mydns.url}/api/v1/auth/login`, {
-    data: { username: "admin", password: PASSWORD },
-  });
-  const { token } = (await login.json()) as { token: string };
-  await page.addInitScript((value) => {
-    localStorage.setItem("mydns_token", value);
+  await login(page, mydns.url);
+  await page.addInitScript(() => {
     window.layoutShift = 0;
     new PerformanceObserver((list) => {
-      for (const entry of list.getEntries())
-        window.layoutShift += (entry as PerformanceEntry & { value: number }).value;
+      for (const entry of list.getEntries()) {
+        if (!("value" in entry) || typeof entry.value !== "number") throw new Error("no value");
+        window.layoutShift += entry.value;
+      }
     }).observe({ type: "layout-shift", buffered: true });
-  }, token);
+  });
   await page.route("**/api/**", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, API_DELAY_MS));
     await route.continue().catch(() => {});

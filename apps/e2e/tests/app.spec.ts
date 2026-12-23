@@ -15,7 +15,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => mydns.stop());
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(({ page }) => {
   problems.length = 0;
   page.on("pageerror", (error) => problems.push(error.message));
   page.on("response", (response) => {
@@ -50,8 +50,8 @@ test("the dashboard shows queries live", async ({ page }) => {
     socket.waitForEvent("framereceived"),
     mydns.resolve("tracker.example"),
   ]);
-  const event = JSON.parse(String(frame.payload)) as { data: { domain: string } };
-  expect(event.data.domain).toBe("tracker.example");
+  const event: unknown = JSON.parse(String(frame.payload));
+  expect(event).toMatchObject({ data: { domain: "tracker.example" } });
   await expect(page.getByText("tracker.example").first()).toBeVisible();
   expect(problems).toEqual([]);
 });
@@ -63,6 +63,14 @@ test("the query log can be filtered and exported", async ({ page }) => {
   await page.getByPlaceholder("Filtrer par domaine…").fill("ads.");
   await page.getByPlaceholder("Filtrer par domaine…").press("Enter");
   await expect(page.getByText("www.example")).toHaveCount(0);
+  await expect(page.getByText("ads.example").first()).toBeVisible();
+
+  const action = page.getByLabel("Filtrer par action");
+  await action.click();
+  await page.getByRole("option", { name: "Cache" }).click();
+  await expect(page.getByText("ads.example")).toHaveCount(0);
+  await action.click();
+  await page.getByRole("option", { name: "Toutes les actions" }).click();
   await expect(page.getByText("ads.example").first()).toBeVisible();
 
   const download = page.waitForEvent("download");
@@ -146,11 +154,14 @@ test("settings are saved and applied, and the cache can be flushed", async ({ pa
   await open(page, "Paramètres");
   const upstreams = page.locator("input").first();
   await expect(upstreams).toHaveValue(/127\.0\.0\.1:\d+/);
-  await page.getByRole("combobox").selectOption("nxdomain");
+  const blockResponse = page.getByLabel("Réponse de blocage");
+  await blockResponse.click();
+  await page.getByRole("option", { name: "NXDOMAIN" }).click();
   await expect.poll(() => mydns.resolve("ads.example")).toBeUndefined();
   await page.reload();
-  await expect(page.getByRole("combobox")).toHaveValue("nxdomain");
-  await page.getByRole("combobox").selectOption("null_ip");
+  await expect(blockResponse).toHaveText("NXDOMAIN");
+  await blockResponse.click();
+  await page.getByRole("option", { name: "0.0.0.0" }).click();
   await expect.poll(() => mydns.resolve("ads.example")).toBe("0.0.0.0");
   await page.getByRole("button", { name: "Sauvegarder" }).click();
 
@@ -266,8 +277,15 @@ test("the query log can be purged", async ({ page }) => {
   await login(page, mydns.url);
   await open(page, "Requêtes DNS");
   await expect(page.getByText("www.example").first()).toBeVisible();
-  page.on("dialog", (dialog) => dialog.accept());
-  await page.locator("button", { hasText: /purger|supprimer|vider/i }).click();
+  const purge = page.getByRole("button", { name: "Purger les logs" });
+  const dialog = page.getByRole("alertdialog", { name: "Supprimer tous les logs ?" });
+  await purge.click();
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("www.example").first()).toBeVisible();
+  await purge.click();
+  await dialog.getByRole("button", { name: "Supprimer" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(page.getByText("www.example")).toHaveCount(0);
   expect(problems).toEqual([]);
 });

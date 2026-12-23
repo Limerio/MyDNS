@@ -3,7 +3,6 @@ import { createSocket, type Socket } from "node:dgram";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer, type Server as HttpServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -24,7 +23,12 @@ const startUpstream = async (): Promise<Socket> => {
       type: "response",
       flags: dnsPacket.RECURSION_DESIRED | dnsPacket.RECURSION_AVAILABLE,
       questions: query.questions,
-      answers: [{ name: query.questions![0].name, type: "A", ttl: 300, data: "192.0.2.1" }],
+      answers: query.questions?.map(({ name }) => ({
+        name,
+        type: "A",
+        ttl: 300,
+        data: "192.0.2.1",
+      })),
     });
     socket.send(response, peer.port, peer.address);
   });
@@ -56,15 +60,17 @@ export class MyDns {
   async start(): Promise<void> {
     this.upstream = await startUpstream();
     this.lists = await startLists();
-    this.listsUrl = `http://127.0.0.1:${(this.lists.address() as AddressInfo).port}`;
+    const address = this.lists.address();
+    if (!address || typeof address === "string") throw new Error("the lists have no port");
+    this.listsUrl = `http://127.0.0.1:${address.port}`;
     await this.launch();
     await this.terminate();
-    this.useLocalServers();
+    this.useLocalServers(this.upstream);
     await this.launch();
   }
 
-  private useLocalServers(): void {
-    const upstream = `127.0.0.1:${this.upstream!.address().port}`;
+  private useLocalServers(socket: Socket): void {
+    const upstream = `127.0.0.1:${socket.address().port}`;
     const database = new DatabaseSync(join(this.dataDir, "mydns.db"));
     database.exec("DELETE FROM blocklist_sources");
     database
@@ -97,15 +103,18 @@ export class MyDns {
         if (/http server listening addr=\S+\n/.test(logs)) resolve();
       });
     });
-    const port = (name: string) =>
-      Number(logs.match(new RegExp(`${name} server listening addr=\\S+:(\\d+)`))![1]);
+    const port = (name: string) => {
+      const match = new RegExp(`${name} server listening addr=\\S+:(\\d+)`).exec(logs);
+      if (!match) throw new Error(`no ${name} port in the logs:\n${logs}`);
+      return Number(match[1]);
+    };
     this.dnsPort = port("dns");
     this.url = `http://127.0.0.1:${port("http")}`;
   }
 
   private async terminate(): Promise<void> {
     const child = this.child;
-    if (!child || child.exitCode !== null) return;
+    if (child?.exitCode !== null) return;
     child.removeAllListeners("exit");
     child.kill();
     await once(child, "exit");
@@ -120,7 +129,9 @@ export class MyDns {
       questions: [{ name, type: "A" }],
     });
     socket.send(query, this.dnsPort, "127.0.0.1");
-    const [message] = (await once(socket, "message")) as [Buffer];
+    const message = await new Promise<Buffer>((resolve) => {
+      socket.once("message", resolve);
+    });
     socket.close();
     const answer = dnsPacket.decode(message).answers?.[0];
     return answer?.type === "A" ? answer.data : undefined;

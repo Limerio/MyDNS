@@ -26,8 +26,8 @@ afterEach(() => {
 
 test("renaming a device refreshes both the list and its own page", async () => {
   respond(200, []);
-  await client.fetchQuery(devicesQuery);
-  await client.fetchQuery(deviceQuery("1"));
+  await client.query(devicesQuery);
+  await client.query(deviceQuery("1"));
   await new MutationObserver(client, updateDeviceMutation).mutate({ id: "1", alias: "Portable" });
   expect(client.getQueryState(devicesQuery.queryKey)?.isInvalidated).toBe(true);
   expect(client.getQueryState(deviceQuery("1").queryKey)?.isInvalidated).toBe(true);
@@ -36,7 +36,7 @@ test("renaming a device refreshes both the list and its own page", async () => {
 test("purging the log refreshes every page already visited", async () => {
   respond(200, { items: [] });
   const pages = [1, 2].map((page) => queryLogQuery({ page, domain: "", action: "" }));
-  for (const page of pages) await client.fetchQuery(page);
+  for (const page of pages) await client.query(page);
   await new MutationObserver(client, purgeQueryLogMutation).mutate();
   expect(pages.map((page) => client.getQueryState(page.queryKey)?.isInvalidated)).toEqual([
     true,
@@ -59,6 +59,8 @@ test("a failed action is reported in the notice, a refused login is not", async 
   expect(useNoticeStore.getState().error).toBeNull();
 
   respond(500, { error: "Base indisponible" });
-  await expect(new MutationObserver(client, deleteRuleMutation).mutate("1")).rejects.toThrow();
+  await expect(new MutationObserver(client, deleteRuleMutation).mutate("1")).rejects.toThrow(
+    "Base indisponible",
+  );
   expect(useNoticeStore.getState().error).toBe("Base indisponible");
 });

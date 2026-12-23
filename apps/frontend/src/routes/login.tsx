@@ -18,7 +18,7 @@ const LoginPage = () => {
   const [password, setPassword] = useState("");
   const login = useMutation(loginMutation);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
     login.mutate({ username, password }, { onSuccess: () => void navigate({ to: "/" }) });
   };

@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import type { BlockResponse, SettingsPatch } from "@mydns/shared";
+import type { SettingsPatch } from "@mydns/shared";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
+import { OptionSelect } from "@/components/OptionSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,11 @@ import {
   updateSettingsMutation,
 } from "@/api/settings";
 import { formatBytes, formatUptime } from "@/lib/utils";
+
+const BLOCK_RESPONSES = [
+  { value: "null_ip", label: "0.0.0.0 (null IP)" },
+  { value: "nxdomain", label: "NXDOMAIN" },
+] as const;
 
 const SystemRow = ({ label, children }: { label: string; children: ReactNode }) => {
   return (
@@ -43,7 +49,6 @@ const SettingsPage = () => {
     onSuccess: () => {
       setCurrentPassword("");
       setNewPassword("");
-      alert("Mot de passe mis à jour");
     },
   });
   const flushCache = useMutation(flushCacheMutation);
@@ -88,18 +93,13 @@ const SettingsPage = () => {
             </div>
             <div className="space-y-2">
               <Label htmlFor="block-response">Réponse de blocage</Label>
-              <select
+              <OptionSelect
                 id="block-response"
                 disabled={!settings}
                 value={settings?.blockResponse}
-                onChange={(e) =>
-                  updateSettings.mutate({ blockResponse: e.target.value as BlockResponse })
-                }
-                className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
-              >
-                <option value="null_ip">0.0.0.0 (null IP)</option>
-                <option value="nxdomain">NXDOMAIN</option>
-              </select>
+                options={BLOCK_RESPONSES}
+                onValueChange={(blockResponse) => updateSettings.mutate({ blockResponse })}
+              />
             </div>
             <div className="flex items-center justify-between">
               <Label htmlFor="log-blocked-only">Logger uniquement les bloquées</Label>
@@ -197,6 +197,9 @@ const SettingsPage = () => {
           >
             Changer le mot de passe
           </Button>
+          <output className="block min-h-5 text-sm text-muted-foreground">
+            {changePassword.isSuccess && "Mot de passe mis à jour"}
+          </output>
         </CardContent>
       </Card>
     </div>

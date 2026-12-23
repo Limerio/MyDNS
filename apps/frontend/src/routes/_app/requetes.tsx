@@ -4,7 +4,16 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
+import { OptionSelect } from "@/components/OptionSelect";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -17,6 +26,12 @@ import { useScrollTop } from "@/lib/useScrollTop";
 
 const COLUMNS =
   "md:grid-cols-[minmax(9.5rem,1fr)_3fr_minmax(7.25rem,1fr)_minmax(4.5rem,1fr)_4.5rem]";
+const ACTIONS = [
+  { value: "all", label: "Toutes les actions" },
+  { value: "allowed", label: "Autorisées" },
+  { value: "blocked", label: "Bloquées" },
+  { value: "cached", label: "Cache" },
+] as const;
 const ROW_HEIGHT = { phone: 64, wide: 40 };
 const ROW_CLASS = "h-16 border-b border-border/30 md:h-10";
 
@@ -50,10 +65,6 @@ const QueriesPage = () => {
   const purge = useMutation(purgeQueryLogMutation);
   const exportCsv = useMutation(exportQueryLogMutation);
 
-  const handlePurge = () => {
-    if (confirm("Supprimer tous les logs ?")) purge.mutate();
-  };
-
   const handleExport = () => {
     exportCsv.mutate({ domain, action });
   };
@@ -73,9 +84,29 @@ const QueriesPage = () => {
           <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="size-4" /> Exporter CSV
           </Button>
-          <Button variant="destructive" size="sm" onClick={handlePurge}>
-            <Trash2 className="size-4" /> Purger les logs
-          </Button>
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button variant="destructive" size="sm">
+                <Trash2 className="size-4" /> Purger les logs
+              </Button>
+            </DialogTrigger>
+            <DialogContent role="alertdialog">
+              <DialogTitle>Supprimer tous les logs ?</DialogTitle>
+              <DialogDescription>
+                Toutes les requêtes enregistrées seront supprimées définitivement.
+              </DialogDescription>
+              <div className="mt-6 flex justify-end gap-2">
+                <DialogClose asChild>
+                  <Button variant="outline">Annuler</Button>
+                </DialogClose>
+                <DialogClose asChild>
+                  <Button variant="destructive" onClick={() => purge.mutate()}>
+                    Supprimer
+                  </Button>
+                </DialogClose>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
@@ -93,20 +124,16 @@ const QueriesPage = () => {
             <Search className="size-4" />
           </Button>
         </div>
-        <select
+        <OptionSelect
           aria-label="Filtrer par action"
-          value={action}
-          onChange={(e) => {
-            setAction(e.target.value as QueryAction | "");
+          value={action || "all"}
+          options={ACTIONS}
+          onValueChange={(value) => {
+            setAction(value === "all" ? "" : value);
             setPage(1);
           }}
-          className="h-9 rounded-md border border-input bg-background/60 px-3 text-sm"
-        >
-          <option value="">Toutes les actions</option>
-          <option value="allowed">Autorisées</option>
-          <option value="blocked">Bloquées</option>
-          <option value="cached">Cache</option>
-        </select>
+          className="w-48"
+        />
       </div>
 
       <Card className="relative">
