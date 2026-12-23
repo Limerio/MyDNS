@@ -23,7 +23,8 @@ export const DevicesPage = () => {
   });
 
   const updateDevice = useMutation({
-    mutationFn: ({ id, alias }: { id: string; alias: string }) => api.updateDevice(id, { alias }),
+    mutationFn: (device: { id: string; alias: string }) =>
+      api.updateDevice(device.id, { alias: device.alias }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["devices"] });
       setEditingId(null);
@@ -73,6 +74,7 @@ export const DevicesPage = () => {
                   <td className="py-2 pr-4">
                     {editingId === d._id ? (
                       <Input
+                        aria-label="Alias"
                         value={alias}
                         onChange={(e) => setAlias(e.target.value)}
                         className="h-8 w-40"
@@ -88,7 +90,12 @@ export const DevicesPage = () => {
                   <td className="py-2 pr-4 text-muted-foreground">{formatDate(d.lastSeen)}</td>
                   <td className="py-2">
                     <div className="flex gap-1">
-                      <Button variant="ghost" size="icon" asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        asChild
+                        aria-label={`Voir ${d.alias ?? d.ip}`}
+                      >
                         <Link to={`/appareils/${d._id}`} {...prefetchOnIntent("/appareils/:id")}>
                           <Eye className="size-4" />
                         </Link>
@@ -101,6 +108,7 @@ export const DevicesPage = () => {
                         <Button
                           variant="ghost"
                           size="icon"
+                          aria-label={`Renommer ${d.alias ?? d.ip}`}
                           onClick={() => {
                             setEditingId(d._id);
                             setAlias(d.alias ?? "");

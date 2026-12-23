@@ -1,5 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
-import { MyDns, PASSWORD } from "./server";
+import { expect, test } from "@playwright/test";
+import { login, open } from "./navigation";
+import { MyDns } from "./server";
 
 const mydns = new MyDns();
 const problems: string[] = [];
@@ -22,19 +23,6 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-const login = async (page: Page) => {
-  await page.goto(`${mydns.url}/login`);
-  await page.getByLabel("Identifiant").fill("admin");
-  await page.getByLabel("Mot de passe").fill(PASSWORD);
-  await page.locator("button[type=submit]").click();
-  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
-};
-
-const open = async (page: Page, link: string, heading = link) => {
-  await page.getByRole("link", { name: link }).first().click();
-  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
-};
-
 test("login refuses a wrong password, then opens the dashboard", async ({ page }) => {
   await page.goto(mydns.url);
   await expect(page).toHaveURL(/\/login$/);
@@ -48,12 +36,12 @@ test("login refuses a wrong password, then opens the dashboard", async ({ page }
   await expect(page).toHaveURL(/\/login$/);
   expect(problems).toEqual([`401 ${mydns.url}/api/v1/auth/login`]);
   problems.length = 0;
-  await login(page);
+  await login(page, mydns.url);
   expect(problems).toEqual([]);
 });
 
 test("the dashboard shows queries live", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   const connected = page.waitForEvent("websocket", (socket) => socket.url().includes("/ws/live"));
   await page.reload();
   const socket = await connected;
@@ -62,13 +50,14 @@ test("the dashboard shows queries live", async ({ page }) => {
     socket.waitForEvent("framereceived"),
     mydns.resolve("tracker.example"),
   ]);
-  expect(JSON.parse(String(frame.payload)).data.domain).toBe("tracker.example");
+  const event = JSON.parse(String(frame.payload)) as { data: { domain: string } };
+  expect(event.data.domain).toBe("tracker.example");
   await expect(page.getByText("tracker.example").first()).toBeVisible();
   expect(problems).toEqual([]);
 });
 
 test("the query log can be filtered and exported", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Requêtes DNS");
   await expect(page.getByText("www.example").first()).toBeVisible();
   await page.getByPlaceholder("Filtrer par domaine…").fill("ads.");
@@ -84,7 +73,7 @@ test("the query log can be filtered and exported", async ({ page }) => {
 });
 
 test("statistics show the top domains and clients", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Statistiques");
   await expect(page.getByText("ads.example").first()).toBeVisible();
   await expect(page.getByText("127.0.0.1").first()).toBeVisible();
@@ -92,7 +81,7 @@ test("statistics show the top domains and clients", async ({ page }) => {
 });
 
 test("a blocklist can be added, synced, disabled and deleted", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Listes de blocage");
   await expect(page.getByText("Locale")).toBeVisible();
   await page.getByRole("button", { name: "Ajouter" }).click();
@@ -115,7 +104,7 @@ test("a blocklist can be added, synced, disabled and deleted", async ({ page }) 
 });
 
 test("a rule blocks a domain until it is deleted", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Règles");
   await page.getByPlaceholder(/ads\.example\.com/).fill("blocked-by-me.example");
   await page.getByRole("button", { name: /ajouter/i }).click();
@@ -129,7 +118,7 @@ test("a rule blocks a domain until it is deleted", async ({ page }) => {
 });
 
 test("a device can be renamed and shows its queries", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Appareils");
   await page
     .getByRole("row", { name: /127\.0\.0\.1/ })
@@ -153,7 +142,7 @@ test("a device can be renamed and shows its queries", async ({ page }) => {
 });
 
 test("settings are saved and applied, and the cache can be flushed", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Paramètres");
   const upstreams = page.locator("input").first();
   await expect(upstreams).toHaveValue(/127\.0\.0\.1:\d+/);
@@ -176,7 +165,7 @@ test("settings are saved and applied, and the cache can be flushed", async ({ pa
 });
 
 test("every page opens directly from its address", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   for (const [path, heading] of [
     ["/", "Tableau de bord"],
     ["/requetes", "Requêtes DNS"],
@@ -193,7 +182,7 @@ test("every page opens directly from its address", async ({ page }) => {
 });
 
 test("a page's code is fetched when its link is hovered, not before", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await expect(page.locator(".recharts-surface").first()).toBeVisible();
   await page.waitForLoadState("networkidle");
   const scripts: string[] = [];
@@ -214,7 +203,7 @@ test("a page's code is fetched when its link is hovered, not before", async ({ p
 });
 
 test("a page whose code cannot be fetched leaves the navigation usable", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await page.route(/RulesPage-.*\.js$/, (route) => route.abort());
   await page.getByRole("link", { name: "Règles" }).click();
   await expect(page.getByRole("alert")).toContainText("Impossible d'afficher ce contenu.");
@@ -232,7 +221,7 @@ test("on a phone the content fits the screen and the menu opens from the header"
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page);
+  await login(page, mydns.url);
   for (const link of [
     "Requêtes DNS",
     "Statistiques",
@@ -253,7 +242,7 @@ test("on a phone the content fits the screen and the menu opens from the header"
 
 test("on a phone the query log shows each value in full", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await login(page);
+  await login(page, mydns.url);
   await page.goto(`${mydns.url}/requetes`);
   const domain = page.getByText("www.example", { exact: true }).first();
   await expect(domain).toBeVisible();
@@ -274,7 +263,7 @@ test("on a phone the query log shows each value in full", async ({ page }) => {
 });
 
 test("the query log can be purged", async ({ page }) => {
-  await login(page);
+  await login(page, mydns.url);
   await open(page, "Requêtes DNS");
   await expect(page.getByText("www.example").first()).toBeVisible();
   page.on("dialog", (dialog) => dialog.accept());

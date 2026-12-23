@@ -22,7 +22,7 @@ const prepare = async (page: Page) => {
   const login = await page.request.post(`${mydns.url}/api/v1/auth/login`, {
     data: { username: "admin", password: PASSWORD },
   });
-  const { token } = await login.json();
+  const { token } = (await login.json()) as { token: string };
   await page.addInitScript((value) => {
     localStorage.setItem("mydns_token", value);
     window.layoutShift = 0;

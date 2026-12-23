@@ -1,5 +1,24 @@
+import type {
+  BlocklistSource,
+  BlocklistSourceInput,
+  Device,
+  DeviceInput,
+  LoginResponse,
+  PaginatedResponse,
+  QueryLog,
+  Rule,
+  RuleInput,
+  Settings,
+  SettingsInput,
+  StatsOverview,
+  SystemInfo,
+  TimelinePoint,
+  TopClient,
+  TopEntry,
+  User,
+} from "@mydns/shared";
+
 const TOKEN_KEY = "mydns_token";
-const LOGIN_PATH = "/api/v1/auth/login";
 
 export const getToken = (): string | null => {
   return localStorage.getItem(TOKEN_KEY);
@@ -13,13 +32,26 @@ export const clearToken = (): void => {
   localStorage.removeItem(TOKEN_KEY);
 };
 
-const request = async <T>(path: string, options: RequestInit = {}): Promise<T> => {
-  const token = getToken();
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
+const LOGIN_PATH = "/api/v1/auth/login";
+
+const errorMessage = (body: unknown): string => {
+  if (typeof body !== "object" || body === null || !("error" in body)) return "Erreur serveur";
+  const { error } = body;
+  if (typeof error === "string") return error;
+  if (typeof error !== "object" || error === null) return "Erreur serveur";
+  const { formErrors = [], fieldErrors = {} } = error as {
+    formErrors?: string[];
+    fieldErrors?: Record<string, string[]>;
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const fields = Object.entries(fieldErrors).map(([name, list]) => `${name} : ${list.join(", ")}`);
+  return [...formErrors, ...fields].join(" · ") || "Erreur serveur";
+};
+
+const send = async (path: string, options: RequestInit = {}): Promise<Response> => {
+  const token = getToken();
+  const headers = new Headers(options.headers);
+  headers.set("Content-Type", "application/json");
+  if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const res = await fetch(path, { ...options, headers });
   if (res.status === 401 && path !== LOGIN_PATH) {
@@ -27,67 +59,57 @@ const request = async <T>(path: string, options: RequestInit = {}): Promise<T> =
     window.location.href = "/login";
     throw new Error("Non autorisé");
   }
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new Error(err.error ?? "Erreur serveur");
-  }
+  if (!res.ok) throw new Error(errorMessage(await res.json().catch(() => null)));
+  return res;
+};
+
+const request = async <T>(path: string, options?: RequestInit): Promise<T> => {
+  const res = await send(path, options);
   return res.json() as Promise<T>;
 };
 
 export const api = {
   login: (username: string, password: string) =>
-    request<{ token: string; user: { _id: string; username: string; createdAt: string } }>(
-      LOGIN_PATH,
-      { method: "POST", body: JSON.stringify({ username, password }) },
-    ),
-  me: () => request<{ _id: string; username: string; createdAt: string }>("/api/v1/auth/me"),
-  statsOverview: () => request<import("@mydns/shared").StatsOverview>("/api/v1/stats/overview"),
+    request<LoginResponse>(LOGIN_PATH, {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+    }),
+  me: () => request<User>("/api/v1/auth/me"),
+  statsOverview: () => request<StatsOverview>("/api/v1/stats/overview"),
   statsTimeline: (period = "24h") =>
-    request<import("@mydns/shared").TimelinePoint[]>(`/api/v1/stats/timeline?period=${period}`),
-  topDomains: (limit = 20) =>
-    request<import("@mydns/shared").TopEntry[]>(`/api/v1/stats/top/domains?limit=${limit}`),
-  topBlocked: (limit = 20) =>
-    request<import("@mydns/shared").TopEntry[]>(`/api/v1/stats/top/blocked?limit=${limit}`),
-  topClients: (limit = 20) =>
-    request<import("@mydns/shared").TopClient[]>(`/api/v1/stats/top/clients?limit=${limit}`),
+    request<TimelinePoint[]>(`/api/v1/stats/timeline?period=${period}`),
+  topDomains: (limit = 20) => request<TopEntry[]>(`/api/v1/stats/top/domains?limit=${limit}`),
+  topBlocked: (limit = 20) => request<TopEntry[]>(`/api/v1/stats/top/blocked?limit=${limit}`),
+  topClients: (limit = 20) => request<TopClient[]>(`/api/v1/stats/top/clients?limit=${limit}`),
   queries: (params: Record<string, string | number | undefined>) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
       if (v !== undefined && v !== "") qs.set(k, String(v));
     }
-    return request<import("@mydns/shared").PaginatedResponse<import("@mydns/shared").QueryLog>>(
-      `/api/v1/queries?${qs}`,
-    );
+    return request<PaginatedResponse<QueryLog>>(`/api/v1/queries?${qs}`);
   },
   deleteQueries: () => request<{ deleted: number }>("/api/v1/queries", { method: "DELETE" }),
-  exportQueries: (params: Record<string, string | undefined> = {}) => {
+  exportQueries: async (params: Record<string, string | undefined> = {}) => {
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(params)) {
       if (v) qs.set(k, v);
     }
-    const token = getToken();
-    return fetch(`/api/v1/queries/export?${qs}`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }).then(async (res) => {
-      if (!res.ok) throw new Error("Export échoué");
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "mydns-queries.csv";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
+    const res = await send(`/api/v1/queries/export?${qs}`);
+    const url = URL.createObjectURL(await res.blob());
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "mydns-queries.csv";
+    a.click();
+    URL.revokeObjectURL(url);
   },
-  blocklistSources: () =>
-    request<import("@mydns/shared").BlocklistSource[]>("/api/v1/blocklists/sources"),
-  createBlocklistSource: (data: unknown) =>
-    request<import("@mydns/shared").BlocklistSource>("/api/v1/blocklists/sources", {
+  blocklistSources: () => request<BlocklistSource[]>("/api/v1/blocklists/sources"),
+  createBlocklistSource: (data: BlocklistSourceInput) =>
+    request<BlocklistSource>("/api/v1/blocklists/sources", {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  updateBlocklistSource: (id: string, data: unknown) =>
-    request<import("@mydns/shared").BlocklistSource>(`/api/v1/blocklists/sources/${id}`, {
+  updateBlocklistSource: (id: string, data: Partial<BlocklistSourceInput>) =>
+    request<BlocklistSource>(`/api/v1/blocklists/sources/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
@@ -102,33 +124,32 @@ export const api = {
     request<{ syncing: boolean; lastSyncAt: string | null; entryCount: number }>(
       "/api/v1/blocklists/status",
     ),
-  rules: (type?: string) =>
-    request<import("@mydns/shared").Rule[]>(`/api/v1/rules${type ? `?type=${type}` : ""}`),
-  createRule: (data: unknown) =>
-    request<import("@mydns/shared").Rule>("/api/v1/rules", {
+  rules: (type?: string) => request<Rule[]>(`/api/v1/rules${type ? `?type=${type}` : ""}`),
+  createRule: (data: RuleInput) =>
+    request<Rule>("/api/v1/rules", {
       method: "POST",
       body: JSON.stringify(data),
     }),
-  updateRule: (id: string, data: unknown) =>
-    request<import("@mydns/shared").Rule>(`/api/v1/rules/${id}`, {
+  updateRule: (id: string, data: Partial<RuleInput>) =>
+    request<Rule>(`/api/v1/rules/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
   deleteRule: (id: string) => request<{ ok: boolean }>(`/api/v1/rules/${id}`, { method: "DELETE" }),
-  devices: () => request<import("@mydns/shared").Device[]>("/api/v1/devices"),
-  getDevice: (id: string) => request<import("@mydns/shared").Device>(`/api/v1/devices/${id}`),
+  devices: () => request<Device[]>("/api/v1/devices"),
+  getDevice: (id: string) => request<Device>(`/api/v1/devices/${id}`),
   deviceQueries: (id: string, page = 1, limit = 50) =>
-    request<import("@mydns/shared").PaginatedResponse<import("@mydns/shared").QueryLog>>(
+    request<PaginatedResponse<QueryLog>>(
       `/api/v1/devices/${id}/queries?page=${page}&limit=${limit}`,
     ),
-  updateDevice: (id: string, data: unknown) =>
-    request<import("@mydns/shared").Device>(`/api/v1/devices/${id}`, {
+  updateDevice: (id: string, data: DeviceInput) =>
+    request<Device>(`/api/v1/devices/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
-  settings: () => request<import("@mydns/shared").Settings>("/api/v1/settings"),
-  updateSettings: (data: unknown) =>
-    request<import("@mydns/shared").Settings>("/api/v1/settings", {
+  settings: () => request<Settings>("/api/v1/settings"),
+  updateSettings: (data: SettingsInput) =>
+    request<Settings>("/api/v1/settings", {
       method: "PATCH",
       body: JSON.stringify(data),
     }),
@@ -137,6 +158,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
-  systemInfo: () => request<import("@mydns/shared").SystemInfo>("/api/v1/system/info"),
+  systemInfo: () => request<SystemInfo>("/api/v1/system/info"),
   flushCache: () => request<{ ok: boolean }>("/api/v1/system/cache/flush", { method: "POST" }),
 };

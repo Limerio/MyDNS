@@ -27,14 +27,13 @@ const buttonVariants = cva(
   },
 );
 
-const Button = ({
-  className,
-  variant,
-  size,
-  asChild = false,
-  ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & { asChild?: boolean }) => {
+type ButtonProps = React.ComponentProps<"button"> &
+  Omit<VariantProps<typeof buttonVariants>, "size"> & { asChild?: boolean } & (
+    | { size: "icon"; "aria-label": string }
+    | { size?: Exclude<VariantProps<typeof buttonVariants>["size"], "icon"> }
+  );
+
+const Button = ({ className, variant, size, asChild = false, ...props }: ButtonProps) => {
   const Comp = asChild ? Slot : "button";
   return <Comp className={cn(buttonVariants({ variant, size, className }))} {...props} />;
 };

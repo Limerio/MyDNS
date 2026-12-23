@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { BackgroundLayers, Header } from "./Header";
+import { ErrorNotice } from "./ErrorNotice";
 import { Sidebar } from "./Sidebar";
 
 export const AppShell = () => {
@@ -14,6 +15,7 @@ export const AppShell = () => {
       <div className="flex w-full flex-1">
         <Sidebar />
         <main className="w-full min-w-0 flex-1 px-4 py-6 lg:px-12 xl:px-16">
+          <ErrorNotice />
           <Suspense fallback={<p className="text-muted-foreground">Chargement…</p>}>
             <LoadErrorBoundary key={pathname}>
               <Outlet />

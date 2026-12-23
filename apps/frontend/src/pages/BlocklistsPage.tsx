@@ -10,6 +10,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/utils";
 
@@ -82,6 +83,7 @@ export const BlocklistsPage = () => {
             </DialogTrigger>
             <DialogContent aria-describedby={undefined}>
               <DialogTitle>Ajouter une liste</DialogTitle>
+              <ErrorNotice />
               <form
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
@@ -157,10 +159,16 @@ export const BlocklistsPage = () => {
               </div>
               <div className="flex items-center gap-3">
                 <Switch
+                  aria-label={`Activer la liste ${s.name}`}
                   checked={s.enabled}
                   onCheckedChange={(v) => toggleSource.mutate({ id: s._id, enabled: v })}
                 />
-                <Button variant="ghost" size="icon" onClick={() => deleteSource.mutate(s._id)}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => deleteSource.mutate(s._id)}
+                  aria-label={`Supprimer la liste ${s.name}`}
+                >
                   <Trash2 className="size-4 text-destructive" />
                 </Button>
               </div>

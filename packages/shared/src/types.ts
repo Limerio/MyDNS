@@ -168,6 +168,14 @@ export interface LoginResponse {
   user: User;
 }
 
+export type SettingsInput = Partial<Omit<Settings, "_id" | "updatedAt">>;
+export type RuleInput = Omit<Rule, "_id" | "createdAt">;
+export type BlocklistSourceInput = Pick<
+  BlocklistSource,
+  "name" | "url" | "enabled" | "format" | "schedule"
+>;
+export type DeviceInput = Partial<Pick<Device, "alias" | "tags">>;
+
 export interface BlockDecision {
   blocked: boolean;
   reason: string | null;

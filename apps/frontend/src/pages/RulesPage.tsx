@@ -39,7 +39,12 @@ const RuleList = ({ rules, emptyLabel, onDelete }: RuleListProps) => (
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline">{r.patternType}</Badge>
-          <Button variant="ghost" size="icon" onClick={() => onDelete(r._id)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => onDelete(r._id)}
+            aria-label={`Supprimer la règle ${r.pattern}`}
+          >
             <Trash2 className="size-4 text-destructive" />
           </Button>
         </div>

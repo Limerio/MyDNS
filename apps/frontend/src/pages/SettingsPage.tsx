@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import type { BlockResponse, SettingsInput } from "@mydns/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +20,8 @@ const SystemRow = ({ label, children }: { label: string; children: ReactNode }) 
   );
 };
 
+type SettingsDraft = Partial<Record<"upstreams" | "logRetentionDays" | "rateLimitPerIp", string>>;
+
 export const SettingsPage = () => {
   const qc = useQueryClient();
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
@@ -28,14 +31,12 @@ export const SettingsPage = () => {
     refetchInterval: 30000,
   });
 
-  const [upstreamsDraft, setUpstreamsDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState<SettingsDraft>({});
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
-  const upstreams = upstreamsDraft ?? settings?.upstreams.join(", ") ?? "";
-
   const updateSettings = useMutation({
-    mutationFn: (data: Record<string, unknown>) => api.updateSettings(data),
+    mutationFn: api.updateSettings,
     onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }),
   });
 
@@ -51,20 +52,18 @@ export const SettingsPage = () => {
   const flushCache = useMutation({ mutationFn: api.flushCache });
 
   const handleSave = () => {
-    updateSettings.mutate(
-      {
-        upstreams: upstreams
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        logBlockedOnly: settings?.logBlockedOnly,
-        logRetentionDays: settings?.logRetentionDays,
-        cacheMaxEntries: settings?.cacheMaxEntries,
-        rateLimitPerIp: settings?.rateLimitPerIp,
-        blockResponse: settings?.blockResponse,
-      },
-      { onSuccess: () => setUpstreamsDraft(null) },
-    );
+    const data: SettingsInput = {};
+    if (draft.upstreams !== undefined) {
+      data.upstreams = draft.upstreams
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    if (draft.logRetentionDays !== undefined) {
+      data.logRetentionDays = Number(draft.logRetentionDays);
+    }
+    if (draft.rateLimitPerIp !== undefined) data.rateLimitPerIp = Number(draft.rateLimitPerIp);
+    updateSettings.mutate(data, { onSuccess: () => setDraft({}) });
   };
 
   return (
@@ -86,8 +85,8 @@ export const SettingsPage = () => {
               <Input
                 id="upstreams"
                 disabled={!settings}
-                value={upstreams}
-                onChange={(e) => setUpstreamsDraft(e.target.value)}
+                value={draft.upstreams ?? settings?.upstreams.join(", ") ?? ""}
+                onChange={(e) => setDraft({ ...draft, upstreams: e.target.value })}
               />
             </div>
             <div className="space-y-2">
@@ -96,7 +95,9 @@ export const SettingsPage = () => {
                 id="block-response"
                 disabled={!settings}
                 value={settings?.blockResponse}
-                onChange={(e) => updateSettings.mutate({ blockResponse: e.target.value })}
+                onChange={(e) =>
+                  updateSettings.mutate({ blockResponse: e.target.value as BlockResponse })
+                }
                 className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
               >
                 <option value="null_ip">0.0.0.0 (null IP)</option>
@@ -118,10 +119,10 @@ export const SettingsPage = () => {
                 id="log-retention-days"
                 type="number"
                 disabled={!settings}
-                value={settings?.logRetentionDays ?? ""}
-                onChange={(e) =>
-                  updateSettings.mutate({ logRetentionDays: Number(e.target.value) })
-                }
+                min={1}
+                max={365}
+                value={draft.logRetentionDays ?? settings?.logRetentionDays ?? ""}
+                onChange={(e) => setDraft({ ...draft, logRetentionDays: e.target.value })}
               />
             </div>
             <div className="space-y-2">
@@ -130,8 +131,10 @@ export const SettingsPage = () => {
                 id="rate-limit"
                 type="number"
                 disabled={!settings}
-                value={settings?.rateLimitPerIp ?? ""}
-                onChange={(e) => updateSettings.mutate({ rateLimitPerIp: Number(e.target.value) })}
+                min={10}
+                max={1000}
+                value={draft.rateLimitPerIp ?? settings?.rateLimitPerIp ?? ""}
+                onChange={(e) => setDraft({ ...draft, rateLimitPerIp: e.target.value })}
               />
             </div>
             <Button onClick={handleSave} disabled={!settings}>

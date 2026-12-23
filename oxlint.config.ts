@@ -6,6 +6,7 @@ export default defineConfig({
   options: {
     typeAware: true,
     typeCheck: true,
+    denyWarnings: true,
   },
   rules: {
     "no-console": "error",
@@ -16,8 +17,29 @@ export default defineConfig({
     "jsx-a11y/alt-text": "error",
     "import/no-cycle": "error",
     "import/default": "error",
+    eqeqeq: "error",
+    "no-shadow": "error",
+    "typescript/consistent-type-imports": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/no-unnecessary-type-assertion": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
   },
   overrides: [
+    {
+      files: ["**/*.mjs"],
+      rules: {
+        "typescript/no-unsafe-argument": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-return": "off",
+      },
+    },
     {
       files: ["packages/shared/**"],
       rules: {

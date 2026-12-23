@@ -40,7 +40,7 @@ export const DeviceDetailPage = () => {
   return (
     <div className="w-full space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" asChild>
+        <Button variant="ghost" size="icon" asChild aria-label="Retour aux appareils">
           <Link to="/appareils" {...prefetchOnIntent("/appareils")}>
             <ArrowLeft className="size-4" />
           </Link>

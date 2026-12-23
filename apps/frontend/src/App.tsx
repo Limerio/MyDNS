@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/pages/LoginPage";
@@ -16,9 +16,14 @@ import {
 } from "@/pages/lazy";
 import { getToken } from "@/lib/api";
 import { connectLiveWs } from "@/stores/live";
+import { useNoticeStore } from "@/stores/notice";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30000 } },
+  mutationCache: new MutationCache({
+    onMutate: () => useNoticeStore.getState().clear(),
+    onError: (error) => useNoticeStore.getState().showError(error.message),
+  }),
 });
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {

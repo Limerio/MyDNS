@@ -24,7 +24,7 @@ const startUpstream = async (): Promise<Socket> => {
       type: "response",
       flags: dnsPacket.RECURSION_DESIRED | dnsPacket.RECURSION_AVAILABLE,
       questions: query.questions,
-      answers: [{ name: query.questions![0]!.name, type: "A", ttl: 300, data: "192.0.2.1" }],
+      answers: [{ name: query.questions![0].name, type: "A", ttl: 300, data: "192.0.2.1" }],
     });
     socket.send(response, peer.port, peer.address);
   });

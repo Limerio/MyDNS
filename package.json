@@ -19,11 +19,12 @@
     "rust:check": "cargo check --workspace --all-targets --locked",
     "rust:test": "cargo test --workspace --locked",
     "rust:test:db": "./scripts/test-db.sh",
+    "test": "pnpm run build:shared && pnpm --filter @mydns/frontend run test",
     "test:e2e": "pnpm run build && cargo build --locked && pnpm --filter @mydns/e2e run test",
     "rust:lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2",
+    "concurrently": "^10.1.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "tsrs": "^7.1.0"

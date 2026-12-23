@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,8 +37,9 @@ export const QueriesPage = () => {
   useScrollTop(parentRef, `${page} ${domain} ${action}`, isPlaceholderData);
 
   const rowHeight = useMediaQuery("(width >= 48rem)") ? ROW_HEIGHT.wide : ROW_HEIGHT.phone;
+  const items = data?.items ?? [];
   const virtualizer = useVirtualizer({
-    count: data?.items.length ?? 0,
+    count: items.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => rowHeight,
     overscan: 10,
@@ -50,14 +51,18 @@ export const QueriesPage = () => {
     setPage(1);
   };
 
-  const handlePurge = async () => {
-    if (!confirm("Supprimer tous les logs ?")) return;
-    await api.deleteQueries();
-    void refetch();
+  const purge = useMutation({
+    mutationFn: api.deleteQueries,
+    onSuccess: () => void refetch(),
+  });
+  const exportCsv = useMutation({ mutationFn: api.exportQueries });
+
+  const handlePurge = () => {
+    if (confirm("Supprimer tous les logs ?")) purge.mutate();
   };
 
-  const handleExport = async () => {
-    await api.exportQueries({ action: action || undefined, domain: domain || undefined });
+  const handleExport = () => {
+    exportCsv.mutate({ action: action || undefined, domain: domain || undefined });
   };
 
   return (
@@ -72,10 +77,10 @@ export const QueriesPage = () => {
           )}
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => void handleExport()}>
+          <Button variant="outline" size="sm" onClick={handleExport}>
             <Download className="size-4" /> Exporter CSV
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => void handlePurge()}>
+          <Button variant="destructive" size="sm" onClick={handlePurge}>
             <Trash2 className="size-4" /> Purger les logs
           </Button>
         </div>
@@ -84,17 +89,19 @@ export const QueriesPage = () => {
       <div className="flex flex-wrap gap-3">
         <div className="flex min-w-0 gap-2">
           <Input
+            aria-label="Filtrer par domaine"
             placeholder="Filtrer par domaine…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             className="w-64 min-w-0"
           />
-          <Button variant="outline" onClick={handleSearch}>
+          <Button variant="outline" onClick={handleSearch} aria-label="Rechercher">
             <Search className="size-4" />
           </Button>
         </div>
         <select
+          aria-label="Filtrer par action"
           value={action}
           onChange={(e) => {
             setAction(e.target.value);
@@ -134,7 +141,7 @@ export const QueriesPage = () => {
             {!data && <SkeletonRows count={13} className={ROW_CLASS} />}
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
               {virtualizer.getVirtualItems().map((row) => {
-                const q = data!.items[row.index]!;
+                const q = items[row.index];
                 return (
                   <div
                     key={q._id}
