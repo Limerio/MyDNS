@@ -117,8 +117,16 @@ test("a rule blocks a domain until it is deleted", async ({ page }) => {
   await page.getByPlaceholder(/ads\.example\.com/).fill("blocked-by-me.example");
   await page.getByRole("button", { name: /ajouter/i }).click();
   await expect(page.getByText("blocked-by-me.example")).toBeVisible();
+  const remove = page.getByRole("button", { name: "Supprimer la règle blocked-by-me.example" });
+  const dialog = page.getByRole("alertdialog");
+  await remove.click();
+  await expect(dialog).toContainText("blocked-by-me.example sera retiré de la blacklist.");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(remove).toBeFocused();
   const before = await mydns.resolve("blocked-by-me.example");
-  await page.locator("button:has(svg.text-destructive)").first().click();
+  await remove.click();
+  await dialog.getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByText("blocked-by-me.example")).toHaveCount(0);
   const after = await mydns.resolve("blocked-by-me.example");
   expect([before, after]).toEqual(["0.0.0.0", "192.0.2.1"]);

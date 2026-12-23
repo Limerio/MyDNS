@@ -8,9 +8,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
 
 const RULE_TYPES = [
@@ -31,13 +40,47 @@ const detectPatternType = (pattern: string, selected: PatternType): PatternType 
   return "exact";
 };
 
+const DeleteRuleButton = ({ rule }: { rule: Rule }) => {
+  const [open, setOpen] = useState(false);
+  const deleteRule = useMutation(deleteRuleMutation);
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={`Supprimer la règle ${rule.pattern}`}>
+          <Trash2 className="size-4 text-destructive" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent role="alertdialog">
+        <DialogTitle>Supprimer la règle ?</DialogTitle>
+        <ErrorNotice />
+        <DialogDescription>
+          <span className="font-mono break-all text-foreground">{rule.pattern}</span> sera retiré de
+          la {rule.type === "deny" ? "blacklist" : "whitelist"}.
+        </DialogDescription>
+        <div className="mt-6 flex justify-end gap-2">
+          <DialogClose asChild>
+            <Button variant="outline">Annuler</Button>
+          </DialogClose>
+          <Button
+            variant="destructive"
+            disabled={deleteRule.isPending}
+            onClick={() => deleteRule.mutate(rule._id, { onSuccess: () => setOpen(false) })}
+          >
+            Supprimer
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 interface RuleListProps {
   rules: Rule[] | undefined;
   emptyLabel: string;
-  onDelete: (id: string) => void;
 }
 
-const RuleList = ({ rules, emptyLabel, onDelete }: RuleListProps) => (
+const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
   <div className="space-y-2">
     {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
     {rules?.length === 0 && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
@@ -49,14 +92,7 @@ const RuleList = ({ rules, emptyLabel, onDelete }: RuleListProps) => (
         </div>
         <div className="flex items-center gap-2">
           <Badge variant="outline">{r.patternType}</Badge>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onDelete(r._id)}
-            aria-label={`Supprimer la règle ${r.pattern}`}
-          >
-            <Trash2 className="size-4 text-destructive" />
-          </Button>
+          <DeleteRuleButton rule={r} />
         </div>
       </div>
     ))}
@@ -76,7 +112,6 @@ const RulesPage = () => {
   const { data: denyRules } = useQuery(rulesQuery("deny"));
 
   const createRule = useMutation(createRuleMutation);
-  const deleteRule = useMutation(deleteRuleMutation);
 
   const handleCreate = () => {
     createRule.mutate(
@@ -167,11 +202,7 @@ const RulesPage = () => {
           <Card className="relative">
             <CardOverlay />
             <CardContent className="pt-6">
-              <RuleList
-                rules={denyRules}
-                onDelete={deleteRule.mutate}
-                emptyLabel="Aucune règle de blocage"
-              />
+              <RuleList rules={denyRules} emptyLabel="Aucune règle de blocage" />
             </CardContent>
           </Card>
         </TabsContent>
@@ -179,11 +210,7 @@ const RulesPage = () => {
           <Card className="relative">
             <CardOverlay />
             <CardContent className="pt-6">
-              <RuleList
-                rules={allowRules}
-                onDelete={deleteRule.mutate}
-                emptyLabel="Aucune règle d'autorisation"
-              />
+              <RuleList rules={allowRules} emptyLabel="Aucune règle d'autorisation" />
             </CardContent>
           </Card>
         </TabsContent>
