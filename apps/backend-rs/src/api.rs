@@ -1,9 +1,12 @@
 //! HTTP server: REST API, live WebSocket and the React app.
 //!
-//! `packages/shared` describes the contract to the frontend.
+//! `openapi` describes the REST API. `pnpm api:generate` turns it into the types
+//! and the client of `packages/shared`.
 
 mod auth;
+mod input;
 mod live;
+mod output;
 mod routes;
 mod validate;
 
@@ -14,16 +17,25 @@ use std::{
     time::Duration,
 };
 
+use aide::{
+    axum::{
+        ApiRouter,
+        routing::{get, patch, post},
+    },
+    generate,
+    openapi::{Info, OpenApi, ReferenceOr},
+};
 use axum::{
     Json, Router,
+    body::Bytes,
     extract::{ConnectInfo, Request, State},
-    http::{HeaderName, HeaderValue, StatusCode},
+    http::{HeaderName, HeaderValue, StatusCode, header},
     middleware::{Next, from_fn, from_fn_with_state},
     response::{IntoResponse, Response},
-    routing::{get, patch, post},
+    routing,
 };
+use schemars::generate::{Contract, SchemaSettings};
 use serde::Serialize;
-use serde_json::{Value, json};
 use tokio::{sync::Semaphore, time::Instant};
 use tower_http::{
     compression::{
@@ -34,14 +46,17 @@ use tower_http::{
 };
 use tracing::error;
 
-use self::validate::FieldErrors;
+use self::{
+    output::{ErrorBody, ErrorDetail},
+    validate::FieldErrors,
+};
 use crate::{
     blocklists::{Blocklists, SyncError},
     db::{Storage, StorageError},
     dns::Engine,
     filter::Filter,
     limiter::RateLimiter,
-    live::LiveBus,
+    live::{LiveBus, LiveEvent},
     password::PasswordError,
 };
 
@@ -115,8 +130,8 @@ pub fn router(services: Services) -> Router {
     let gzip = CompressionLayer::new()
         .compress_when(DefaultPredicate::new().and(NotForContentType::const_new("font/")));
     Router::new()
-        .route("/health", get(health))
-        .route("/ws/live", get(live::live))
+        .route("/health", routing::get(health))
+        .route("/ws/live", routing::get(live::live))
         .nest("/api", api(&state))
         .fallback_service(frontend)
         .layer(gzip)
@@ -125,52 +140,94 @@ pub fn router(services: Services) -> Router {
 }
 
 fn api(state: &ApiState) -> Router<ApiState> {
-    let v1 = Router::new()
-        .route("/auth/login", post(routes::login))
-        .route("/auth/me", get(routes::me))
-        .route("/stats/overview", get(routes::overview))
-        .route("/stats/timeline", get(routes::timeline))
-        .route("/stats/top/domains", get(routes::top_domains))
-        .route("/stats/top/blocked", get(routes::top_blocked))
-        .route("/stats/top/clients", get(routes::top_clients))
-        .route(
+    let v1 = v1();
+    let document = Bytes::from(openapi_json(v1.clone()));
+    let document = async move || ([(header::CONTENT_TYPE, "application/json")], document);
+    Router::new()
+        .nest("/v1", v1.into())
+        .route("/v1/openapi.json", routing::get(document))
+        .fallback(async || ApiError::NotFound("Route introuvable"))
+        .layer(from_fn_with_state(state.clone(), limit_requests))
+}
+
+/// The OpenAPI document of the REST API.
+pub fn openapi() -> String {
+    openapi_json(v1())
+}
+
+fn openapi_json(v1: ApiRouter<ApiState>) -> String {
+    let mut document = OpenApi {
+        info: Info {
+            title: "MyDNS".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            ..Info::default()
+        },
+        ..OpenApi::default()
+    };
+    let _ = ApiRouter::new()
+        .nest("/api/v1", v1)
+        .finish_api(&mut document);
+    let components = document.components.get_or_insert_default();
+    let scheme = ReferenceOr::Item(auth::scheme());
+    components
+        .security_schemes
+        .insert(auth::SCHEME.into(), scheme);
+    components.schemas.sort_keys();
+    serde_json::to_string_pretty(&document).expect("the document only has text keys")
+}
+
+fn v1() -> ApiRouter<ApiState> {
+    generate::in_context(|context| {
+        let settings = SchemaSettings::draft2020_12().with(|settings| {
+            settings.definitions_path = "#/components/schemas/".into();
+            settings.contract = Contract::Serialize;
+        });
+        context.schema = settings.into_generator();
+        // Sent over the WebSocket, which OpenAPI has no way to describe.
+        context.schema.subschema_for::<LiveEvent>();
+    });
+    ApiRouter::new()
+        .api_route("/auth/login", post(routes::login))
+        .api_route("/auth/me", get(routes::me))
+        .api_route("/stats/overview", get(routes::overview))
+        .api_route("/stats/timeline", get(routes::timeline))
+        .api_route("/stats/top/domains", get(routes::top_domains))
+        .api_route("/stats/top/blocked", get(routes::top_blocked))
+        .api_route("/stats/top/clients", get(routes::top_clients))
+        .api_route(
             "/queries",
             get(routes::queries).delete(routes::delete_queries),
         )
-        .route("/queries/export", get(routes::export_queries))
-        .route(
+        .api_route("/queries/export", get(routes::export_queries))
+        .api_route(
             "/blocklists/sources",
             get(routes::sources).post(routes::create_source),
         )
-        .route(
+        .api_route(
             "/blocklists/sources/{id}",
             patch(routes::update_source).delete(routes::delete_source),
         )
-        .route("/blocklists/sources/{id}/sync", post(routes::sync_source))
-        .route("/blocklists/sync-all", post(routes::sync_all))
-        .route("/blocklists/status", get(routes::blocklist_status))
-        .route("/rules", get(routes::rules).post(routes::create_rule))
-        .route(
+        .api_route("/blocklists/sources/{id}/sync", post(routes::sync_source))
+        .api_route("/blocklists/sync-all", post(routes::sync_all))
+        .api_route("/blocklists/status", get(routes::blocklist_status))
+        .api_route("/rules", get(routes::rules).post(routes::create_rule))
+        .api_route(
             "/rules/{id}",
             patch(routes::update_rule).delete(routes::delete_rule),
         )
-        .route("/devices", get(routes::devices))
-        .route(
+        .api_route("/devices", get(routes::devices))
+        .api_route(
             "/devices/{id}",
             get(routes::device).patch(routes::update_device),
         )
-        .route("/devices/{id}/queries", get(routes::device_queries))
-        .route(
+        .api_route("/devices/{id}/queries", get(routes::device_queries))
+        .api_route(
             "/settings",
             get(routes::settings).patch(routes::update_settings),
         )
-        .route("/settings/password", post(routes::change_password))
-        .route("/system/info", get(routes::system_info))
-        .route("/system/cache/flush", post(routes::flush_cache));
-    Router::new()
-        .nest("/v1", v1)
-        .fallback(async || ApiError::NotFound("Route introuvable"))
-        .layer(from_fn_with_state(state.clone(), limit_requests))
+        .api_route("/settings/password", post(routes::change_password))
+        .api_route("/system/info", get(routes::system_info))
+        .api_route("/system/cache/flush", post(routes::flush_cache))
 }
 
 #[derive(Debug)]
@@ -186,6 +243,8 @@ enum ApiError {
 }
 
 impl ApiError {
+    const INVALID_FILTERS: Self = Self::BadRequest("Filtres invalides");
+
     fn internal(err: impl std::fmt::Display) -> Self {
         error!(%err, "request failed");
         Self::Internal
@@ -194,17 +253,21 @@ impl ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let (status, error) = match self {
-            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, json!(message)),
-            Self::Invalid(errors) => (StatusCode::BAD_REQUEST, json!(errors)),
-            Self::Unauthorized(message) => (StatusCode::UNAUTHORIZED, json!(message)),
-            Self::NotFound(message) => (StatusCode::NOT_FOUND, json!(message)),
-            Self::Conflict(message) => (StatusCode::CONFLICT, json!(message)),
-            Self::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, json!("Trop de requêtes")),
-            Self::Unavailable(message) => (StatusCode::SERVICE_UNAVAILABLE, json!(message)),
-            Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, json!("Erreur interne")),
+        let (status, message) = match self {
+            Self::Invalid(errors) => {
+                let error = ErrorDetail::Fields(errors);
+                return (StatusCode::BAD_REQUEST, Json(ErrorBody { error })).into_response();
+            }
+            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
+            Self::Unauthorized(message) => (StatusCode::UNAUTHORIZED, message),
+            Self::NotFound(message) => (StatusCode::NOT_FOUND, message),
+            Self::Conflict(message) => (StatusCode::CONFLICT, message),
+            Self::TooManyRequests => (StatusCode::TOO_MANY_REQUESTS, "Trop de requêtes"),
+            Self::Unavailable(message) => (StatusCode::SERVICE_UNAVAILABLE, message),
+            Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "Erreur interne"),
         };
-        (status, Json(json!({ "error": error }))).into_response()
+        let error = ErrorDetail::Message(message);
+        (status, Json(ErrorBody { error })).into_response()
     }
 }
 
@@ -220,12 +283,6 @@ impl From<PasswordError> for ApiError {
     }
 }
 
-impl From<FieldErrors> for ApiError {
-    fn from(errors: FieldErrors) -> Self {
-        Self::Invalid(errors)
-    }
-}
-
 impl From<SyncError> for ApiError {
     fn from(err: SyncError) -> Self {
         match err {
@@ -234,14 +291,6 @@ impl From<SyncError> for ApiError {
             err => Self::internal(err),
         }
     }
-}
-
-type ApiResult = Result<Json<Value>, ApiError>;
-
-fn reply(value: impl Serialize) -> ApiResult {
-    serde_json::to_value(value)
-        .map(Json)
-        .map_err(ApiError::internal)
 }
 
 async fn security_headers(request: Request, next: Next) -> Response {

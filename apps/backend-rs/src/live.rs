@@ -4,6 +4,7 @@ use std::{
 };
 
 use axum::extract::ws::Utf8Bytes;
+use schemars::JsonSchema;
 use serde::Serialize;
 use tokio::{
     sync::broadcast,
@@ -19,7 +20,7 @@ const BUFFER: usize = 256;
 const MAX_QUERIES_PER_WINDOW: u32 = 100;
 const WINDOW: Duration = Duration::from_secs(1);
 
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 #[serde(tag = "type")]
 pub enum LiveEvent<'a> {
     #[serde(rename = "query")]
@@ -35,7 +36,7 @@ pub enum LiveEvent<'a> {
     StatsTick { total: i64, blocked: i64 },
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveQuery<'a> {
     timestamp: Timestamp,

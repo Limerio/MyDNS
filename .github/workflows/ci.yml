@@ -30,6 +30,7 @@ jobs:
             target
           key: rust-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - run: pnpm install --frozen-lockfile
+      - run: pnpm api:check
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm test

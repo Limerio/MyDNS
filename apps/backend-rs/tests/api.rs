@@ -15,7 +15,7 @@ mod support;
 use support::{
     FakeUpstream, addresses,
     app::{PASSWORD, TestApp},
-    ask_udp, query,
+    ask_udp, contract, query,
 };
 
 const UNKNOWN_ID: &str = "0123456789abcdef01234567";
@@ -85,6 +85,26 @@ async fn every_api_route_but_login_needs_a_valid_token() {
         app.token = forged.clone();
         let wrong = app.send(method, &path, None).await.error();
         assert_eq!(wrong, (401, "Token invalide".into()), "{method} {path}");
+    }
+}
+
+#[tokio::test]
+async fn the_openapi_document_is_served_committed_and_complete() {
+    let mut app = TestApp::start().await;
+    app.token = String::new();
+    let document = app.get("/api/v1/openapi.json").await.json();
+    let committed = include_str!("../../../packages/shared/openapi.json");
+    let committed: Value = serde_json::from_str(committed).unwrap();
+    assert!(document == committed, "run `pnpm api:generate`");
+
+    for (path, item) in document["paths"].as_object().unwrap() {
+        for (method, operation) in item.as_object().unwrap() {
+            let session = operation["security"] == json!([{ "session": [] }]);
+            assert_eq!(session, path != "/api/v1/auth/login", "{method} {path}");
+            let parameters = operation["parameters"].as_array().into_iter().flatten();
+            let ids = parameters.filter(|parameter| parameter["in"] == "path");
+            assert_eq!(ids.count(), path.matches('{').count(), "{method} {path}");
+        }
     }
 }
 
@@ -443,6 +463,7 @@ async fn the_live_stream_sends_queries_to_authenticated_clients() {
     let message = tokio::time::timeout(Duration::from_secs(5), stream.next()).await;
     let event: Value =
         serde_json::from_str(message.unwrap().unwrap().unwrap().to_text().unwrap()).unwrap();
+    contract::check_live_event(&event);
     assert_eq!(event["type"], "query");
     assert_eq!(event["data"]["domain"], "ads.example");
     assert_eq!(event["data"]["action"], "blocked");

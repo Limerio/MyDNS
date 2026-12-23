@@ -11,6 +11,8 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::{net::TcpListener, time::Instant};
 
+use super::contract;
+
 pub const PASSWORD: &str = "correct horse";
 pub const SECRET: &str = "test-secret";
 
@@ -122,23 +124,25 @@ impl TestApp {
     }
 
     pub async fn send(&self, method: &str, path: &str, body: Option<String>) -> Reply {
-        let method = method.parse().unwrap();
+        let verb = method.parse().unwrap();
         let mut request = self
             .http
-            .request(method, format!("{}{path}", self.url))
+            .request(verb, format!("{}{path}", self.url))
             .bearer_auth(&self.token)
             .header("x-forwarded-for", random_address());
-        if let Some(body) = body {
+        if let Some(body) = body.clone() {
             request = request
                 .header("content-type", "application/json")
                 .body(body);
         }
         let response = request.send().await.unwrap();
-        Reply {
+        let reply = Reply {
             status: response.status().as_u16(),
             headers: response.headers().clone(),
             text: response.text().await.unwrap(),
-        }
+        };
+        contract::check(method, path, body.as_deref(), &reply);
+        reply
     }
 
     pub async fn get(&self, path: &str) -> Reply {

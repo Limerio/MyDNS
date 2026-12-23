@@ -1,15 +1,15 @@
 import { create } from "zustand";
-import type { LiveQueryEvent } from "@mydns/shared";
-import { getToken } from "@/lib/api";
+import type { LiveEvent, LiveQuery } from "@mydns/shared";
+import { getToken } from "@/api/http";
 
-type LiveQuery = LiveQueryEvent["data"] & { id: number };
+type FeedQuery = LiveQuery & { id: number };
 
 let nextId = 0;
 
 interface LiveStore {
-  queries: LiveQuery[];
+  queries: FeedQuery[];
   connected: boolean;
-  push: (query: LiveQueryEvent["data"]) => void;
+  push: (query: LiveQuery) => void;
   setConnected: (connected: boolean) => void;
   clear: () => void;
 }
@@ -25,7 +25,7 @@ export const useLiveStore = create<LiveStore>((set) => ({
   clear: () => set({ queries: [] }),
 }));
 
-const isLiveQuery = (message: unknown): message is LiveQueryEvent =>
+const isLiveQuery = (message: unknown): message is Extract<LiveEvent, { type: "query" }> =>
   typeof message === "object" &&
   message !== null &&
   "type" in message &&

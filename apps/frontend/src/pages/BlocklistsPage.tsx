@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, RefreshCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,54 +11,41 @@ import { SwapText } from "@/components/ui/swap-text";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
-import { api } from "@/lib/api";
+import {
+  blocklistSourcesQuery,
+  blocklistStatusQuery,
+  createBlocklistSourceMutation,
+  deleteBlocklistSourceMutation,
+  syncBlocklistsMutation,
+  updateBlocklistSourceMutation,
+} from "@/api/blocklists";
 import { formatDate, formatNumber } from "@/lib/utils";
 
 export const BlocklistsPage = () => {
-  const qc = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
 
-  const { data: sources } = useQuery({
-    queryKey: ["blocklist-sources"],
-    queryFn: api.blocklistSources,
-  });
-  const { data: status } = useQuery({
-    queryKey: ["blocklist-status"],
-    queryFn: api.blocklistStatus,
-    refetchInterval: 5000,
-  });
+  const { data: sources } = useQuery(blocklistSourcesQuery);
+  const { data: status } = useQuery(blocklistStatusQuery);
 
-  const syncAll = useMutation({
-    mutationFn: api.syncBlocklists,
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["blocklist-sources"] });
-      void qc.invalidateQueries({ queryKey: ["blocklist-status"] });
-    },
-  });
+  const syncAll = useMutation(syncBlocklistsMutation);
+  const createSource = useMutation(createBlocklistSourceMutation);
+  const toggleSource = useMutation(updateBlocklistSourceMutation);
+  const deleteSource = useMutation(deleteBlocklistSourceMutation);
 
-  const createSource = useMutation({
-    mutationFn: () =>
-      api.createBlocklistSource({ name, url, enabled: true, format: "domains", schedule: "daily" }),
-    onSuccess: async () => {
-      await qc.invalidateQueries({ queryKey: ["blocklist-sources"] });
-      setShowForm(false);
-      setName("");
-      setUrl("");
-    },
-  });
-
-  const toggleSource = useMutation({
-    mutationFn: ({ id, enabled }: { id: string; enabled: boolean }) =>
-      api.updateBlocklistSource(id, { enabled }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["blocklist-sources"] }),
-  });
-
-  const deleteSource = useMutation({
-    mutationFn: (id: string) => api.deleteBlocklistSource(id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["blocklist-sources"] }),
-  });
+  const handleCreate = () => {
+    createSource.mutate(
+      { name, url, enabled: true, format: "domains", schedule: "daily" },
+      {
+        onSuccess: () => {
+          setShowForm(false);
+          setName("");
+          setUrl("");
+        },
+      },
+    );
+  };
 
   return (
     <div className="w-full space-y-6">
@@ -88,7 +75,7 @@ export const BlocklistsPage = () => {
                 className="mt-6 space-y-4"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  createSource.mutate();
+                  handleCreate();
                 }}
               >
                 <div className="space-y-2">

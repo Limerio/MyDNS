@@ -6,26 +6,14 @@ import { StatCard } from "@/components/dashboard/StatCard";
 import { QueryFeed } from "@/components/dashboard/QueryFeed";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { statsOverviewQuery, statsTimelineQuery, topBlockedQuery } from "@/api/stats";
 import { formatNumber } from "@/lib/utils";
 import { ActivityChart } from "@/pages/lazy";
 
 export const DashboardPage = () => {
-  const { data: overview } = useQuery({
-    queryKey: ["stats-overview"],
-    queryFn: api.statsOverview,
-    refetchInterval: 30000,
-  });
-  const { data: timeline } = useQuery({
-    queryKey: ["stats-timeline"],
-    queryFn: () => api.statsTimeline("24h"),
-    refetchInterval: 60000,
-  });
-  const { data: topBlocked } = useQuery({
-    queryKey: ["top-blocked"],
-    queryFn: () => api.topBlocked(10),
-    refetchInterval: 60000,
-  });
+  const { data: overview } = useQuery(statsOverviewQuery);
+  const { data: timeline } = useQuery(statsTimelineQuery("24h"));
+  const { data: topBlocked } = useQuery(topBlockedQuery(10));
 
   return (
     <div className="w-full space-y-6">

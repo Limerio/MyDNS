@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import type { BlockResponse, SettingsInput } from "@mydns/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { BlockResponse, SettingsPatch } from "@mydns/shared";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,7 +8,13 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { api } from "@/lib/api";
+import { changePasswordMutation } from "@/api/auth";
+import {
+  flushCacheMutation,
+  settingsQuery,
+  systemInfoQuery,
+  updateSettingsMutation,
+} from "@/api/settings";
 import { formatBytes, formatUptime } from "@/lib/utils";
 
 const SystemRow = ({ label, children }: { label: string; children: ReactNode }) => {
@@ -23,36 +29,26 @@ const SystemRow = ({ label, children }: { label: string; children: ReactNode }) 
 type SettingsDraft = Partial<Record<"upstreams" | "logRetentionDays" | "rateLimitPerIp", string>>;
 
 export const SettingsPage = () => {
-  const qc = useQueryClient();
-  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
-  const { data: system } = useQuery({
-    queryKey: ["system-info"],
-    queryFn: api.systemInfo,
-    refetchInterval: 30000,
-  });
+  const { data: settings } = useQuery(settingsQuery);
+  const { data: system } = useQuery(systemInfoQuery);
 
   const [draft, setDraft] = useState<SettingsDraft>({});
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
 
-  const updateSettings = useMutation({
-    mutationFn: api.updateSettings,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["settings"] }),
-  });
-
+  const updateSettings = useMutation(updateSettingsMutation);
   const changePassword = useMutation({
-    mutationFn: () => api.changePassword(currentPassword, newPassword),
+    ...changePasswordMutation,
     onSuccess: () => {
       setCurrentPassword("");
       setNewPassword("");
       alert("Mot de passe mis à jour");
     },
   });
-
-  const flushCache = useMutation({ mutationFn: api.flushCache });
+  const flushCache = useMutation(flushCacheMutation);
 
   const handleSave = () => {
-    const data: SettingsInput = {};
+    const data: SettingsPatch = {};
     if (draft.upstreams !== undefined) {
       data.upstreams = draft.upstreams
         .split(",")
@@ -195,7 +191,7 @@ export const SettingsPage = () => {
             />
           </div>
           <Button
-            onClick={() => changePassword.mutate()}
+            onClick={() => changePassword.mutate({ currentPassword, newPassword })}
             disabled={!currentPassword || newPassword.length < 8}
           >
             Changer le mot de passe

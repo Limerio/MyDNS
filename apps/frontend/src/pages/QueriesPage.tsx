@@ -1,5 +1,6 @@
+import type { QueryAction } from "@mydns/shared";
 import { useLayoutEffect, useRef, useState } from "react";
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { Pagination } from "@/components/queries/Pagination";
-import { api } from "@/lib/api";
+import { exportQueryLogMutation, purgeQueryLogMutation, queryLogQuery } from "@/api/queryLog";
 import { cn, formatDate } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useScrollTop } from "@/lib/useScrollTop";
@@ -23,17 +24,11 @@ export const QueriesPage = () => {
 
   const [page, setPage] = useState(1);
   const [domain, setDomain] = useState("");
-  const [action, setAction] = useState("");
+  const [action, setAction] = useState<QueryAction | "">("");
   const [search, setSearch] = useState("");
   const parentRef = useRef<HTMLDivElement>(null);
 
-  const { data, isPlaceholderData, refetch } = useQuery({
-    queryKey: ["queries", page, domain, action],
-    queryFn: () =>
-      api.queries({ page, limit: 50, domain: domain || undefined, action: action || undefined }),
-    refetchInterval: 10000,
-    placeholderData: keepPreviousData,
-  });
+  const { data, isPlaceholderData } = useQuery(queryLogQuery({ page, domain, action }));
   useScrollTop(parentRef, `${page} ${domain} ${action}`, isPlaceholderData);
 
   const rowHeight = useMediaQuery("(width >= 48rem)") ? ROW_HEIGHT.wide : ROW_HEIGHT.phone;
@@ -51,18 +46,15 @@ export const QueriesPage = () => {
     setPage(1);
   };
 
-  const purge = useMutation({
-    mutationFn: api.deleteQueries,
-    onSuccess: () => void refetch(),
-  });
-  const exportCsv = useMutation({ mutationFn: api.exportQueries });
+  const purge = useMutation(purgeQueryLogMutation);
+  const exportCsv = useMutation(exportQueryLogMutation);
 
   const handlePurge = () => {
     if (confirm("Supprimer tous les logs ?")) purge.mutate();
   };
 
   const handleExport = () => {
-    exportCsv.mutate({ action: action || undefined, domain: domain || undefined });
+    exportCsv.mutate({ domain, action });
   };
 
   return (
@@ -104,7 +96,7 @@ export const QueriesPage = () => {
           aria-label="Filtrer par action"
           value={action}
           onChange={(e) => {
-            setAction(e.target.value);
+            setAction(e.target.value as QueryAction | "");
             setPage(1);
           }}
           className="h-9 rounded-md border border-input bg-background/60 px-3 text-sm"

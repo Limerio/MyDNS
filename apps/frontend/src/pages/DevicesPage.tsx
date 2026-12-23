@@ -1,35 +1,26 @@
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Eye, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { devicesQuery, updateDeviceMutation } from "@/api/devices";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { prefetchOnIntent } from "@/pages/lazy";
 
 export const DevicesPage = () => {
-  const qc = useQueryClient();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [alias, setAlias] = useState("");
 
-  const { data: devices } = useQuery({
-    queryKey: ["devices"],
-    queryFn: api.devices,
-    refetchInterval: 30000,
-  });
+  const { data: devices } = useQuery(devicesQuery);
+  const updateDevice = useMutation(updateDeviceMutation);
 
-  const updateDevice = useMutation({
-    mutationFn: (device: { id: string; alias: string }) =>
-      api.updateDevice(device.id, { alias: device.alias }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["devices"] });
-      setEditingId(null);
-    },
-  });
+  const handleSave = (id: string) => {
+    updateDevice.mutate({ id, alias }, { onSuccess: () => setEditingId(null) });
+  };
 
   return (
     <div className="w-full space-y-6">
@@ -101,7 +92,7 @@ export const DevicesPage = () => {
                         </Link>
                       </Button>
                       {editingId === d._id ? (
-                        <Button size="sm" onClick={() => updateDevice.mutate({ id: d._id, alias })}>
+                        <Button size="sm" onClick={() => handleSave(d._id)}>
                           Sauver
                         </Button>
                       ) : (

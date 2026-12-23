@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Flame, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,28 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { BackgroundLayers } from "@/components/layout/Header";
-import { api, setToken } from "@/lib/api";
+import { loginMutation } from "@/api/auth";
 import { prefetchOnIntent } from "@/pages/lazy";
 
 export const LoginPage = () => {
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const login = useMutation(loginMutation);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-    setError("");
-    try {
-      const res = await api.login(username, password);
-      setToken(res.token);
-      void navigate("/");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur de connexion");
-    }
-    setLoading(false);
+    login.mutate({ username, password }, { onSuccess: () => void navigate("/") });
   };
 
   return (
@@ -44,7 +35,7 @@ export const LoginPage = () => {
           <p className="text-sm text-muted-foreground">Filtrage DNS pour homelab</p>
         </CardHeader>
         <CardContent>
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="username">Identifiant</Label>
               <Input
@@ -64,11 +55,16 @@ export const LoginPage = () => {
                 autoComplete="current-password"
               />
               <p role="alert" className="min-h-5 text-sm text-destructive">
-                {error}
+                {login.error?.message}
               </p>
             </div>
-            <Button type="submit" className="w-full" disabled={loading} {...prefetchOnIntent("/")}>
-              {loading ? "Connexion…" : "Se connecter"}
+            <Button
+              type="submit"
+              className="w-full"
+              disabled={login.isPending}
+              {...prefetchOnIntent("/")}
+            >
+              {login.isPending ? "Connexion…" : "Se connecter"}
             </Button>
           </form>
         </CardContent>

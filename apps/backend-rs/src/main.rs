@@ -7,6 +7,7 @@ use std::{
 };
 
 use mydns::{
+    api,
     app::{App, BoxError, error_chain},
     config::Config,
 };
@@ -17,7 +18,12 @@ use tracing_subscriber::EnvFilter;
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(4);
 
 fn main() -> ExitCode {
-    if env::args().nth(1).as_deref() == Some("healthcheck") {
+    let command = env::args().nth(1);
+    if command.as_deref() == Some("openapi") {
+        println!("{}", api::openapi());
+        return ExitCode::SUCCESS;
+    }
+    if command.as_deref() == Some("healthcheck") {
         return match healthcheck() {
             Ok(()) => ExitCode::SUCCESS,
             Err(err) => {

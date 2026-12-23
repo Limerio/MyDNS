@@ -13,6 +13,7 @@ name = "mydns"
 path = "src/main.rs"
 
 [dependencies]
+aide = { version = "0.15", features = ["axum-json"] }
 arc-swap = "1"
 async-trait = "0.1"
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
@@ -27,6 +28,7 @@ mongodb = "3.11"
 rand = "0.10"
 regex = "1"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+schemars = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 socket2 = { version = "0.6", features = ["all"] }
@@ -41,6 +43,7 @@ url = "2"
 [dev-dependencies]
 flate2 = "1"
 hickory-proto = "0.26"
+jsonschema = { version = "0.67", default-features = false }
 tempfile = "3"
 tokio = { version = "1", features = ["test-util"] }
 tokio-tungstenite = "0.30"

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,29 +8,18 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { Pagination } from "@/components/queries/Pagination";
-import { api } from "@/lib/api";
+import { deviceQuery, deviceQueryLogQuery } from "@/api/devices";
 import { cn, formatDate, formatNumber } from "@/lib/utils";
 import { useScrollTop } from "@/lib/useScrollTop";
 import { prefetchOnIntent } from "@/pages/lazy";
 
 export const DeviceDetailPage = () => {
-  const { id } = useParams<{ id: string }>();
+  const { id } = useParams() as { id: string };
   const [page, setPage] = useState(1);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const { data: device } = useQuery({
-    queryKey: ["device", id],
-    queryFn: () => api.getDevice(id!),
-    enabled: !!id,
-  });
-
-  const { data: queries, isPlaceholderData } = useQuery({
-    queryKey: ["device-queries", id, page],
-    queryFn: () => api.deviceQueries(id!, page, 50),
-    enabled: !!id,
-    refetchInterval: 15000,
-    placeholderData: keepPreviousData,
-  });
+  const { data: device } = useQuery(deviceQuery(id));
+  const { data: queries, isPlaceholderData } = useQuery(deviceQueryLogQuery(id, page));
   useScrollTop(listRef, String(page), isPlaceholderData);
 
   const blockedPercent = device?.queryCount

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Rule } from "@mydns/shared";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
 
 const detectPatternType = (
   pattern: string,
@@ -57,42 +57,35 @@ const Count = ({ rules }: { rules: unknown[] | undefined }) => {
 };
 
 export const RulesPage = () => {
-  const qc = useQueryClient();
   const [pattern, setPattern] = useState("");
   const [comment, setComment] = useState("");
   const [type, setType] = useState<"allow" | "deny">("deny");
   const [patternType, setPatternType] = useState<"exact" | "wildcard" | "regex">("exact");
 
-  const { data: allowRules } = useQuery({
-    queryKey: ["rules", "allow"],
-    queryFn: () => api.rules("allow"),
-  });
-  const { data: denyRules } = useQuery({
-    queryKey: ["rules", "deny"],
-    queryFn: () => api.rules("deny"),
-  });
+  const { data: allowRules } = useQuery(rulesQuery("allow"));
+  const { data: denyRules } = useQuery(rulesQuery("deny"));
 
-  const createRule = useMutation({
-    mutationFn: () =>
-      api.createRule({
+  const createRule = useMutation(createRuleMutation);
+  const deleteRule = useMutation(deleteRuleMutation);
+
+  const handleCreate = () => {
+    createRule.mutate(
+      {
         type,
         pattern,
         patternType: detectPatternType(pattern, patternType),
         comment: comment || null,
         enabled: true,
         priority: 0,
-      }),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ["rules"] });
-      setPattern("");
-      setComment("");
-    },
-  });
-
-  const deleteRule = useMutation({
-    mutationFn: (id: string) => api.deleteRule(id),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["rules"] }),
-  });
+      },
+      {
+        onSuccess: () => {
+          setPattern("");
+          setComment("");
+        },
+      },
+    );
+  };
 
   return (
     <div className="w-full space-y-6">
@@ -152,7 +145,7 @@ export const RulesPage = () => {
               />
             </div>
           </div>
-          <Button className="mt-4" onClick={() => createRule.mutate()} disabled={!pattern}>
+          <Button className="mt-4" onClick={handleCreate} disabled={!pattern}>
             <Plus className="size-4" /> Ajouter
           </Button>
         </CardContent>

@@ -26,6 +26,7 @@ pnpm build          # shared et frontend
 pnpm lint           # oxlint : règles et vérification des types (tsrs)
 pnpm format         # oxfmt
 pnpm test           # tests unitaires du frontend
+pnpm api:generate   # client TypeScript de l'API, à relancer après un changement de route
 pnpm dev:all        # backend (port 3000, DNS 5300, données dans ./data) + frontend (port 5173)
 pnpm start          # le même backend, compilé en mode release
 ```

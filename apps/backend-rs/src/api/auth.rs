@@ -1,3 +1,8 @@
+use aide::{
+    OperationInput,
+    generate::GenContext,
+    openapi::{Operation, SecurityScheme},
+};
 use axum::{
     extract::FromRequestParts,
     http::{header::AUTHORIZATION, request::Parts},
@@ -45,7 +50,28 @@ impl Tokens {
     }
 }
 
+/// The name of the scheme in the OpenAPI document.
+pub const SCHEME: &str = "session";
+
+pub fn scheme() -> SecurityScheme {
+    SecurityScheme::Http {
+        scheme: "bearer".into(),
+        bearer_format: Some("JWT".into()),
+        description: None,
+        extensions: Default::default(),
+    }
+}
+
+/// The user of a valid session token. Handlers that ask for one are documented
+/// as needing it.
 pub struct CurrentUser(pub String);
+
+impl OperationInput for CurrentUser {
+    fn operation_input(_: &mut GenContext, operation: &mut Operation) {
+        let requirement = [(SCHEME.into(), Vec::new())];
+        operation.security.push(requirement.into_iter().collect());
+    }
+}
 
 impl FromRequestParts<ApiState> for CurrentUser {
     type Rejection = ApiError;

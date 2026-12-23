@@ -4,7 +4,12 @@ import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import {
+  statsTimelineQuery,
+  topClientsQuery,
+  topDomainsQuery,
+  type StatsPeriod,
+} from "@/api/stats";
 import { formatNumber } from "@/lib/utils";
 import { TrafficChart } from "@/pages/lazy";
 
@@ -12,21 +17,11 @@ const TOP_LIMIT = 15;
 const TOP_LIST = "min-h-[calc(412px+1.5rem)] space-y-2";
 
 export const StatsPage = () => {
-  const [period, setPeriod] = useState<"24h" | "7d">("24h");
+  const [period, setPeriod] = useState<StatsPeriod>("24h");
 
-  const { data: timeline } = useQuery({
-    queryKey: ["stats-timeline", period],
-    queryFn: () => api.statsTimeline(period),
-    refetchInterval: 60000,
-  });
-  const { data: topDomains } = useQuery({
-    queryKey: ["top-domains"],
-    queryFn: () => api.topDomains(TOP_LIMIT),
-  });
-  const { data: topClients } = useQuery({
-    queryKey: ["top-clients"],
-    queryFn: () => api.topClients(TOP_LIMIT),
-  });
+  const { data: timeline } = useQuery(statsTimelineQuery(period));
+  const { data: topDomains } = useQuery(topDomainsQuery(TOP_LIMIT));
+  const { data: topClients } = useQuery(topClientsQuery(TOP_LIMIT));
 
   return (
     <div className="w-full space-y-6">
@@ -35,7 +30,7 @@ export const StatsPage = () => {
         <p className="text-muted-foreground">Analyse du trafic DNS filtré</p>
       </div>
 
-      <Tabs value={period} onValueChange={(v) => setPeriod(v as "24h" | "7d")}>
+      <Tabs value={period} onValueChange={(v) => setPeriod(v as StatsPeriod)}>
         <TabsList>
           <TabsTrigger value="24h">24 heures</TabsTrigger>
           <TabsTrigger value="7d">7 jours</TabsTrigger>

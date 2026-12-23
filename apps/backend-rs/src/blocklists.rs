@@ -13,6 +13,7 @@ use std::{
 };
 
 use jiff::{ToSpan, ZonedDateTime, civil::Time};
+use schemars::JsonSchema;
 use serde::Serialize;
 use tokio::{io::AsyncWriteExt, sync::Mutex as AsyncMutex, task::spawn_blocking};
 use tracing::{info, warn};
@@ -57,7 +58,7 @@ enum DownloadError {
     TooLarge,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BlocklistStatus {
     pub syncing: bool,

@@ -48,6 +48,12 @@ export default defineConfig({
       },
     },
     {
+      files: ["packages/shared/src/schema.ts"],
+      rules: {
+        "mydns/no-comments": "off",
+      },
+    },
+    {
       files: ["apps/frontend/src/pages/QueriesPage.tsx"],
       rules: {
         "react/incompatible-library": "off",
