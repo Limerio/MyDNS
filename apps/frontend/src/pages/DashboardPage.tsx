@@ -1,22 +1,18 @@
+import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Activity, Ban, HardDrive, Users } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QueryFeed } from "@/components/dashboard/QueryFeed";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
+import { ActivityChart } from "@/pages/lazy";
 
 export function DashboardPage() {
   const { data: overview } = useQuery({ queryKey: ["stats-overview"], queryFn: api.statsOverview, refetchInterval: 30000 });
   const { data: timeline } = useQuery({ queryKey: ["stats-timeline"], queryFn: () => api.statsTimeline("24h"), refetchInterval: 60000 });
   const { data: topBlocked } = useQuery({ queryKey: ["top-blocked"], queryFn: () => api.topBlocked(10), refetchInterval: 60000 });
-
-  const chartData = timeline?.map((t) => ({
-    hour: new Date(t.hour).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }),
-    total: t.total,
-    blocked: t.blocked,
-  })) ?? [];
 
   return (
     <div className="w-full space-y-6">
@@ -39,16 +35,13 @@ export function DashboardPage() {
             <CardTitle>Activité DNS (24h)</CardTitle>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={280}>
-              <AreaChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.72 0.1 78 / 0.15)" />
-                <XAxis dataKey="hour" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Area type="monotone" dataKey="total" stackId="1" stroke="oklch(0.58 0.2 27)" fill="oklch(0.58 0.2 27 / 0.3)" name="Total" />
-                <Area type="monotone" dataKey="blocked" stackId="2" stroke="oklch(0.72 0.1 78)" fill="oklch(0.72 0.1 78 / 0.3)" name="Bloquées" />
-              </AreaChart>
-            </ResponsiveContainer>
+            <div className="h-70">
+              <LoadErrorBoundary>
+                <Suspense fallback={null}>
+                  <ActivityChart timeline={timeline} />
+                </Suspense>
+              </LoadErrorBoundary>
+            </div>
           </CardContent>
         </Card>
 

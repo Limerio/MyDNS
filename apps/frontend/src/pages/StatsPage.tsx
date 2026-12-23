@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
+import { TrafficChart } from "@/pages/lazy";
 
 export function StatsPage() {
   const [period, setPeriod] = useState<"24h" | "7d">("24h");
@@ -16,12 +17,6 @@ export function StatsPage() {
   });
   const { data: topDomains } = useQuery({ queryKey: ["top-domains"], queryFn: () => api.topDomains(15) });
   const { data: topClients } = useQuery({ queryKey: ["top-clients"], queryFn: () => api.topClients(15) });
-
-  const chartData = timeline?.map((t) => ({
-    label: new Date(t.hour).toLocaleString("fr-FR", period === "7d" ? { day: "2-digit", hour: "2-digit" } : { hour: "2-digit", minute: "2-digit" }),
-    total: t.total,
-    blocked: t.blocked,
-  })) ?? [];
 
   return (
     <div className="w-full space-y-6">
@@ -40,16 +35,13 @@ export function StatsPage() {
             <CardOverlay />
             <CardHeader><CardTitle>Timeline</CardTitle></CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={320}>
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.72 0.1 78 / 0.15)" />
-                  <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Bar dataKey="total" fill="oklch(0.58 0.2 27 / 0.7)" name="Total" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="blocked" fill="oklch(0.72 0.1 78 / 0.7)" name="Bloquées" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <div className="h-80">
+                <LoadErrorBoundary>
+                  <Suspense fallback={null}>
+                    <TrafficChart timeline={timeline} period={period} />
+                  </Suspense>
+                </LoadErrorBoundary>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

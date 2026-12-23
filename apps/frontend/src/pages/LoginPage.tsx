@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { BackgroundLayers } from "@/components/layout/Header";
 import { api, setToken } from "@/lib/api";
+import { prefetchOnIntent } from "@/pages/lazy";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -54,7 +55,7 @@ export function LoginPage() {
               <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" disabled={loading} {...prefetchOnIntent("/")}>
               {loading ? "Connexion…" : "Se connecter"}
             </Button>
           </form>

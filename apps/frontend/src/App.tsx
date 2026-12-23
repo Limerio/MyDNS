@@ -5,13 +5,15 @@ import { ThemeProvider } from "@/components/ThemeProvider";
 import { AppShell } from "@/components/layout/AppShell";
 import { LoginPage } from "@/pages/LoginPage";
 import { DashboardPage } from "@/pages/DashboardPage";
-import { QueriesPage } from "@/pages/QueriesPage";
-import { StatsPage } from "@/pages/StatsPage";
-import { BlocklistsPage } from "@/pages/BlocklistsPage";
-import { RulesPage } from "@/pages/RulesPage";
-import { DevicesPage } from "@/pages/DevicesPage";
-import { DeviceDetailPage } from "@/pages/DeviceDetailPage";
-import { SettingsPage } from "@/pages/SettingsPage";
+import {
+  BlocklistsPage,
+  DeviceDetailPage,
+  DevicesPage,
+  QueriesPage,
+  RulesPage,
+  SettingsPage,
+  StatsPage,
+} from "@/pages/lazy";
 import { getToken } from "@/lib/api";
 import { connectLiveWs } from "@/stores/live";
 

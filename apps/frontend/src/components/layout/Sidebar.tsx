@@ -8,10 +8,12 @@ import {
   Monitor,
   Settings,
   Flame,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { prefetchOnIntent, type PagePath } from "@/pages/lazy";
 
-const links = [
+const links: { to: PagePath; label: string; icon: LucideIcon }[] = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard },
   { to: "/requetes", label: "Requêtes DNS", icon: List },
   { to: "/statistiques", label: "Statistiques", icon: BarChart3 },
@@ -35,6 +37,7 @@ export function Sidebar() {
               key={to}
               to={to}
               end={to === "/"}
+              {...prefetchOnIntent(to)}
               className={({ isActive }) =>
                 cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",

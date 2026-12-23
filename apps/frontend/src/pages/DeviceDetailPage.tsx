@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/utils";
+import { prefetchOnIntent } from "@/pages/lazy";
 
 export function DeviceDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -34,7 +35,7 @@ export function DeviceDetailPage() {
     <div className="w-full space-y-6">
       <div className="flex items-center gap-4">
         <Button variant="ghost" size="icon" asChild>
-          <Link to="/appareils"><ArrowLeft className="size-4" /></Link>
+          <Link to="/appareils" {...prefetchOnIntent("/appareils")}><ArrowLeft className="size-4" /></Link>
         </Button>
         <div>
           <h1 className="font-heading text-3xl font-bold">{device.alias ?? device.ip}</h1>

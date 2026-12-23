@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/utils";
+import { prefetchOnIntent } from "@/pages/lazy";
 
 export function DevicesPage() {
   const qc = useQueryClient();
@@ -63,7 +64,7 @@ export function DevicesPage() {
                   <td className="py-2">
                     <div className="flex gap-1">
                       <Button variant="ghost" size="icon" asChild>
-                        <Link to={`/appareils/${d._id}`}><Eye className="size-4" /></Link>
+                        <Link to={`/appareils/${d._id}`} {...prefetchOnIntent("/appareils/:id")}><Eye className="size-4" /></Link>
                       </Button>
                       {editingId === d._id ? (
                         <Button size="sm" onClick={() => updateDevice.mutate({ id: d._id, alias })}>Sauver</Button>

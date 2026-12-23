@@ -179,6 +179,42 @@ test("every page opens directly from its address", async ({ page }) => {
   expect(problems).toEqual([]);
 });
 
+test("a page's code is fetched when its link is hovered, not before", async ({ page }) => {
+  await login(page);
+  await expect(page.locator(".recharts-surface").first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const scripts: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "script") scripts.push(request.url());
+  });
+  const link = page.getByRole("link", { name: "Requêtes DNS" });
+  const prefetched = page.waitForResponse(/QueriesPage-.*\.js$/);
+  await link.hover();
+  await (await prefetched).finished();
+  await expect(page.getByRole("heading", { level: 1, name: "Tableau de bord" })).toBeVisible();
+
+  scripts.length = 0;
+  await link.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Requêtes DNS" })).toBeVisible();
+  expect(scripts).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("a page whose code cannot be fetched leaves the navigation usable", async ({ page }) => {
+  await login(page);
+  await page.route(/RulesPage-.*\.js$/, (route) => route.abort());
+  await page.getByRole("link", { name: "Règles" }).click();
+  await expect(page.getByRole("alert")).toContainText("Impossible d'afficher ce contenu.");
+  await open(page, "Appareils");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Règles" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page.unroute(/RulesPage-.*\.js$/);
+  await page.getByRole("button", { name: "Recharger la page" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Règles" })).toBeVisible();
+});
+
 test("the query log can be purged", async ({ page }) => {
   await login(page);
   await open(page, "Requêtes DNS");

@@ -1,13 +1,22 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "@fontsource-variable/geist";
-import "@fontsource/shippori-mincho/400.css";
-import "@fontsource/shippori-mincho/700.css";
+import "@fontsource/shippori-mincho/latin-400.css";
+import "@fontsource/shippori-mincho/latin-700.css";
 import "./index.css";
 import App from "./App";
+import { getToken } from "@/lib/api";
+import { loadPageAt } from "@/pages/lazy";
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+function render() {
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
+
+if (getToken()) void loadPageAt(window.location.pathname).then(render);
+else render();
+
+window.addEventListener("load", () => void import("./fonts-extended").catch(() => {}), { once: true });
