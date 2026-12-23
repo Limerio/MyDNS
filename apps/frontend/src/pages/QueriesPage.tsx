@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
@@ -10,7 +10,13 @@ import { ActionBadge } from "@/components/queries/ActionBadge";
 import { Pagination } from "@/components/queries/Pagination";
 import { api } from "@/lib/api";
 import { cn, formatDate } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useScrollTop } from "@/lib/useScrollTop";
+
+const COLUMNS = "md:grid-cols-[minmax(9.5rem,1fr)_3fr_minmax(7.25rem,1fr)_minmax(4.5rem,1fr)_4.5rem]";
+/** Two lines per query on a phone, one from the `md` breakpoint. ROW_CLASS must match. */
+const ROW_HEIGHT = { phone: 64, wide: 40 };
+const ROW_CLASS = "h-16 border-b border-border/30 md:h-10";
 
 export function QueriesPage() {
   const [page, setPage] = useState(1);
@@ -27,12 +33,14 @@ export function QueriesPage() {
   });
   useScrollTop(parentRef, `${page} ${domain} ${action}`, isPlaceholderData);
 
+  const rowHeight = useMediaQuery("(width >= 48rem)") ? ROW_HEIGHT.wide : ROW_HEIGHT.phone;
   const virtualizer = useVirtualizer({
     count: data?.items.length ?? 0,
     getScrollElement: () => parentRef.current,
-    estimateSize: () => 40,
+    estimateSize: () => rowHeight,
     overscan: 10,
   });
+  useLayoutEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
 
   const handleSearch = () => {
     setDomain(search);
@@ -81,9 +89,9 @@ export function QueriesPage() {
 
       <Card className="relative">
         <CardOverlay />
-        <CardHeader><CardTitle>Historique</CardTitle></CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-[1fr_2fr_1fr_1fr_80px] gap-2 border-b border-border pb-2 text-xs text-muted-foreground">
+        <CardHeader className="px-4 md:px-6"><CardTitle>Historique</CardTitle></CardHeader>
+        <CardContent className="px-4 md:px-6">
+          <div className={cn("hidden gap-2 border-b border-border pb-2 text-xs text-muted-foreground md:grid", COLUMNS)}>
             <span>Horodatage</span>
             <span>Domaine</span>
             <span>Client</span>
@@ -91,21 +99,26 @@ export function QueriesPage() {
             <span>Temps</span>
           </div>
           <div ref={parentRef} className={cn("h-[520px] overflow-auto", isPlaceholderData && "opacity-60")}>
-            {!data && <SkeletonRows count={13} className="h-10 border-b border-border/30" />}
+            {!data && <SkeletonRows count={13} className={ROW_CLASS} />}
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
               {virtualizer.getVirtualItems().map((row) => {
                 const q = data!.items[row.index]!;
                 return (
                   <div
                     key={q._id}
-                    className="absolute left-0 grid w-full grid-cols-[1fr_2fr_1fr_1fr_80px] gap-2 border-b border-border/30 py-2 text-sm"
+                    className={cn("absolute left-0 flex w-full flex-col justify-center gap-1 text-sm md:grid md:items-center md:gap-2", COLUMNS, ROW_CLASS)}
                     style={{ transform: `translateY(${row.start}px)` }}
                   >
-                    <span className="truncate text-muted-foreground">{formatDate(q.timestamp)}</span>
-                    <span className="truncate font-mono">{q.domain}</span>
-                    <span className="truncate">{q.clientIp}</span>
-                    <span><ActionBadge action={q.action} /></span>
-                    <span>{q.responseTimeMs} ms</span>
+                    {/* Two lines on a phone; from `md` the wrappers dissolve and `order` follows the column headings. */}
+                    <div className="flex items-center justify-between gap-2 md:contents">
+                      <span className="truncate font-mono md:order-2" title={q.domain}>{q.domain}</span>
+                      <span className="md:order-4"><ActionBadge action={q.action} /></span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground md:contents md:text-sm">
+                      <span className="shrink-0 md:order-1 md:truncate">{formatDate(q.timestamp)}</span>
+                      <span className="flex-1 truncate md:order-3 md:text-foreground" title={q.clientIp}>{q.clientIp}</span>
+                      <span className="shrink-0 md:order-5 md:text-foreground">{q.responseTimeMs} ms</span>
+                    </div>
                   </div>
                 );
               })}

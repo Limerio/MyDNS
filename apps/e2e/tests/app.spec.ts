@@ -230,6 +230,19 @@ test("on a phone the content fits the screen and the menu opens from the header"
   expect(problems).toEqual([]);
 });
 
+test("on a phone the query log shows each value in full", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await page.goto(`${mydns.url}/requetes`);
+  const domain = page.getByText("www.example", { exact: true }).first();
+  await expect(domain).toBeVisible();
+  const row = domain.locator("../..");
+  await expect(row).toContainText("127.0.0.1");
+  const cut = await row.locator("span").evaluateAll((cells) => cells.filter((cell) => cell.scrollWidth > cell.clientWidth && getComputedStyle(cell).display !== "inline").map((cell) => cell.textContent));
+  expect(cut).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test("the query log can be purged", async ({ page }) => {
   await login(page);
   await open(page, "Requêtes DNS");

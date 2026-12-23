@@ -65,8 +65,8 @@ export function Header() {
           <Sparkles className="size-5 text-primary" />
           <span className="font-heading text-lg font-bold">MyDNS</span>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 text-xs whitespace-nowrap text-muted-foreground sm:text-sm">
             <span
               className={cn("size-2 rounded-full", connected ? "bg-green-500 shadow-[0_0_8px_oklch(0.7_0.2_145/0.6)]" : "bg-muted-foreground")}
             />
