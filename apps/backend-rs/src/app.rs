@@ -14,7 +14,7 @@ use tokio::{
 use tracing::{info, warn};
 
 use crate::{
-    api,
+    api::{self, Services, Tokens},
     blocklists::Blocklists,
     config::Config,
     db::{self, Storage},
@@ -61,7 +61,10 @@ impl App {
         blocklists.load().await?;
 
         let (events, queue) = mpsc::channel(EVENT_QUEUE);
-        let check = move |domain: &str| filter.check(domain).reason;
+        let check = {
+            let filter = filter.clone();
+            move |domain: &str| filter.check(domain).reason
+        };
         let engine = Arc::new(Engine::new(settings, Box::new(check), events));
         let server = Server::bind(config.dns_addr)
             .await
@@ -81,7 +84,21 @@ impl App {
         let dns = Stoppable::spawn(|stop| server.run(engine.clone(), stop));
         info!(addr = %dns_address, "dns server listening");
 
-        let router = api::router(storage.clone());
+        let index = config.frontend_dir.join("index.html");
+        if !index.exists() {
+            warn!(path = %index.display(), "web interface not found, serving only the API");
+        }
+        let router = api::router(Services {
+            storage: storage.clone(),
+            engine: engine.clone(),
+            filter,
+            blocklists: blocklists.clone(),
+            live: live.clone(),
+            tokens: Tokens::new(config.jwt_secret.expose())?,
+            dns_port: dns_address.port(),
+            frontend_dir: config.frontend_dir.clone(),
+        })
+        .into_make_service_with_connect_info::<SocketAddr>();
         let http = Stoppable::spawn(|stop| async move {
             let served = axum::serve(listener, router).with_graceful_shutdown(stop);
             if let Err(err) = served.await {

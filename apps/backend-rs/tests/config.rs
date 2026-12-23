@@ -17,6 +17,7 @@ fn unset_variables_use_the_documented_defaults() {
     assert_eq!(config.dns_addr.to_string(), "0.0.0.0:53");
     assert_eq!(config.http_port, 3000);
     assert_eq!(config.data_dir, Path::new("/data"));
+    assert_eq!(config.frontend_dir, Path::new("apps/frontend/dist"));
     assert_eq!(config.admin_username, "admin");
     assert_eq!(config.admin_password.expose(), "changeme");
     assert_eq!(config.jwt_secret.expose(), "dev-secret-change-me");
@@ -31,6 +32,7 @@ fn every_variable_overrides_its_default() {
         ("DNS_BIND", "::1"),
         ("HTTP_PORT", "8080"),
         ("DATA_DIR", "/srv/mydns"),
+        ("FRONTEND_DIR", "/srv/www"),
         ("ADMIN_USERNAME", "root"),
         ("ADMIN_PASSWORD", " hunter2 "),
         ("JWT_SECRET", "s3cret"),
@@ -41,6 +43,7 @@ fn every_variable_overrides_its_default() {
     assert_eq!(config.dns_addr.to_string(), "[::1]:5353");
     assert_eq!(config.http_port, 8080);
     assert_eq!(config.data_dir, Path::new("/srv/mydns"));
+    assert_eq!(config.frontend_dir, Path::new("/srv/www"));
     assert_eq!(config.admin_username, "root");
     assert_eq!(config.admin_password.expose(), " hunter2 ");
     assert_eq!(config.jwt_secret.expose(), "s3cret");

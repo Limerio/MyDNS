@@ -1,8 +1,6 @@
 # Rust backend architecture
 
-The Rust backend in `apps/backend-rs` will replace the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
-
-Today the crate loads its configuration, opens and seeds the database, filters and answers DNS queries, keeps its blocklists up to date, records queries, devices and hourly statistics, serves `GET /health` and shuts down cleanly. The REST API is still missing. `deploy/` still ships the Node backend.
+The Rust backend in `apps/backend-rs` replaces the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
 
 | Area | Ticket |
 |---|---|
@@ -109,6 +107,27 @@ The 24 h overview, the timeline and the top lists still read the logs, which kee
 
 `LiveBus` sends at most 100 queries per second to WebSocket clients, like the Node backend. It does no work when nobody is connected.
 
+## HTTP API
+
+`api` serves the REST API, `/ws/live` and the React app from `FRONTEND_DIR`. `scripts/parity.mjs` sends the same 80 requests and DNS queries to both backends and compares status, headers and bodies. Validation errors have the text and shape that `zod` gives.
+
+Where the Node backend answers 500, the Rust one gives a proper status:
+
+| Case | Node | Rust |
+|---|---|---|
+| Body that is not JSON | 500 | 400 |
+| Malformed ID | 500 | 404 |
+| Sync of an unknown source | 500 | 404 |
+| Sync while another one runs | 500 | 409 |
+| Domain filter that is not a valid regular expression | 500 | 400 |
+| `limit` that is not a number on the top lists | 500 | The default, 20 |
+| Unknown `GET` route under `/api` | The React app | 404 |
+
+- Sessions are standard HS256 JWTs. Node signs its own format, so users log in again once after the switch. Password hashes stay valid.
+- The API allows 120 requests per minute and per client. Node puts every client without a proxy header in one shared bucket, Rust uses the address of the connection.
+- `memoryUsage` keeps its three fields. Rust has no separate heap to report, so all three hold the resident memory.
+- 64 live clients at most. A client that stops reading for 10 seconds is disconnected.
+
 ## Raspberry Pi 3B budget
 
 The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS, 100 Mbit/s Ethernet and an SD card. These are targets. RDNS-7 measures them on ARM, RDNS-8 on the Pi itself.
@@ -162,13 +181,15 @@ These follow from the targets:
 | Cache eviction | `lru` | Constant time, and the hot names stay |
 | Rule patterns | `regex` | Linear time on any input. No lookaround or backreferences, unlike JavaScript |
 | Downloads | `reqwest` | Streams the body, same `rustls` as the drivers |
+| Password hashes | `bcrypt` | Existing hashes stay valid |
+| Sessions | `jsonwebtoken` | Standard HS256 tokens |
+| Static files | `tower-http` | Types, ranges and path checks |
 | Local time of the schedule | `jiff` | Handles daylight saving time |
 
 Planned, to be confirmed by the ticket that adds them:
 
 | Need | Candidate | Ticket |
 |---|---|---|
-| Password hashes | `bcrypt`, to keep existing hashes valid | RDNS-6 |
 | Allocator | Default one, or `mimalloc` if fragmentation breaks the budget | RDNS-7 |
 
 ## Configuration

@@ -1,0 +1,190 @@
+import { expect, test, type Page } from "@playwright/test";
+import { MyDns, PASSWORD } from "./server";
+
+const mydns = new MyDns();
+const problems: string[] = [];
+
+const LOG_FLUSH_MS = 2500;
+
+test.beforeAll(async () => {
+  await mydns.start();
+  await mydns.resolve("ads.example");
+  await mydns.resolve("www.example");
+  await new Promise((resolve) => setTimeout(resolve, LOG_FLUSH_MS));
+});
+test.afterAll(() => mydns.stop());
+
+test.beforeEach(async ({ page }) => {
+  problems.length = 0;
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
+  });
+});
+
+async function login(page: Page) {
+  await page.goto(`${mydns.url}/login`);
+  await page.getByLabel("Identifiant").fill("admin");
+  await page.getByLabel("Mot de passe").fill(PASSWORD);
+  await page.locator("button[type=submit]").click();
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+}
+
+async function open(page: Page, link: string, heading = link) {
+  await page.getByRole("link", { name: link }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+}
+
+test("login refuses a wrong password, then opens the dashboard", async ({ page }) => {
+  await page.goto(mydns.url);
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Identifiant").fill("admin");
+  await page.getByLabel("Mot de passe").fill("wrong");
+  const refused = page.waitForResponse(/auth\/login/);
+  await page.locator("button[type=submit]").click();
+  expect((await refused).status()).toBe(401);
+  await expect(page).toHaveURL(/\/login$/);
+  expect(problems).toEqual([`401 ${mydns.url}/api/v1/auth/login`]);
+  problems.length = 0;
+  await login(page);
+  expect(problems).toEqual([]);
+});
+
+test("the dashboard shows queries live", async ({ page }) => {
+  await login(page);
+  const connected = page.waitForEvent("websocket", (socket) => socket.url().includes("/ws/live"));
+  await page.reload();
+  const socket = await connected;
+  await expect(page.getByRole("heading", { name: "Tableau de bord" })).toBeVisible();
+  const [frame] = await Promise.all([
+    socket.waitForEvent("framereceived"),
+    mydns.resolve("tracker.example"),
+  ]);
+  expect(JSON.parse(String(frame.payload)).data.domain).toBe("tracker.example");
+  await expect(page.getByText("tracker.example").first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("the query log can be filtered and exported", async ({ page }) => {
+  await login(page);
+  await open(page, "Requêtes DNS");
+  await expect(page.getByText("www.example").first()).toBeVisible();
+  await page.getByPlaceholder("Filtrer par domaine…").fill("ads.");
+  await page.getByPlaceholder("Filtrer par domaine…").press("Enter");
+  await expect(page.getByText("www.example")).toHaveCount(0);
+  await expect(page.getByText("ads.example").first()).toBeVisible();
+
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /export/i }).click();
+  expect((await download).suggestedFilename()).toBe("mydns-queries.csv");
+
+  expect(problems).toEqual([]);
+});
+
+test("statistics show the top domains and clients", async ({ page }) => {
+  await login(page);
+  await open(page, "Statistiques");
+  await expect(page.getByText("ads.example").first()).toBeVisible();
+  await expect(page.getByText("127.0.0.1").first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("a blocklist can be added, synced, disabled and deleted", async ({ page }) => {
+  await login(page);
+  await open(page, "Listes de blocage");
+  await expect(page.getByText("Locale")).toBeVisible();
+  await page.getByRole("button", { name: "Ajouter" }).click();
+  await page.getByPlaceholder("Ma liste").fill("Casinos");
+  await page.getByPlaceholder("https://…").fill(`${mydns.listsUrl}/casinos`);
+  await page.getByRole("button", { name: "Créer" }).click();
+  await expect(page.getByText("Casinos", { exact: true })).toBeVisible();
+  expect(await mydns.resolve("www.casino.example")).toBe("192.0.2.1");
+
+  await page.getByRole("button", { name: "Synchroniser tout" }).click();
+  await expect(page.getByText(/^3 entrées/)).toBeVisible();
+  expect(await mydns.resolve("www.casino.example")).toBe("0.0.0.0");
+
+  await expect(page.getByRole("switch")).toHaveCount(2);
+  await page.getByRole("switch").first().click();
+  await expect.poll(() => mydns.resolve("other.casino.example")).toBe("192.0.2.1");
+  await page.locator("button:has(svg.text-destructive)").first().click();
+  await expect(page.getByText("Casinos", { exact: true })).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("a rule blocks a domain until it is deleted", async ({ page }) => {
+  await login(page);
+  await open(page, "Règles");
+  await page.getByPlaceholder(/ads\.example\.com/).fill("blocked-by-me.example");
+  await page.getByRole("button", { name: /ajouter/i }).click();
+  await expect(page.getByText("blocked-by-me.example")).toBeVisible();
+  const before = await mydns.resolve("blocked-by-me.example");
+  await page.locator("button:has(svg.text-destructive)").first().click();
+  await expect(page.getByText("blocked-by-me.example")).toHaveCount(0);
+  const after = await mydns.resolve("blocked-by-me.example");
+  expect([before, after]).toEqual(["0.0.0.0", "192.0.2.1"]);
+  expect(problems).toEqual([]);
+});
+
+test("a device can be renamed and shows its queries", async ({ page }) => {
+  await login(page);
+  await open(page, "Appareils");
+  await page.getByRole("row", { name: /127\.0\.0\.1/ }).getByRole("button").last().click();
+  await page.getByRole("row", { name: /127\.0\.0\.1/ }).getByRole("textbox").fill("Portable");
+  await page.getByRole("button", { name: "Sauver" }).click();
+  await expect(page.getByText("Portable")).toBeVisible();
+  await page.getByRole("row", { name: /Portable/ }).getByRole("link").first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Portable" })).toBeVisible();
+  await expect(page.getByText("ads.example").first()).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("settings are saved and applied, and the cache can be flushed", async ({ page }) => {
+  await login(page);
+  await open(page, "Paramètres");
+  const upstreams = page.locator("input").first();
+  await expect(upstreams).toHaveValue(/127\.0\.0\.1:\d+/);
+  await page.getByRole("combobox").selectOption("nxdomain");
+  await expect.poll(() => mydns.resolve("ads.example")).toBeUndefined();
+  await page.reload();
+  await expect(page.getByRole("combobox")).toHaveValue("nxdomain");
+  await page.getByRole("combobox").selectOption("null_ip");
+  await expect.poll(() => mydns.resolve("ads.example")).toBe("0.0.0.0");
+  await page.getByRole("button", { name: "Sauvegarder" }).click();
+
+  const cache = page.getByText(/^\d+ \/ 10000$/);
+  await expect(cache).toBeVisible();
+  const flushed = page.waitForResponse(/cache\/flush/);
+  await page.getByRole("button", { name: "Vider le cache DNS" }).click();
+  await flushed;
+  await page.reload();
+  await expect(cache).toHaveText("0 / 10000");
+  expect(problems).toEqual([]);
+});
+
+test("every page opens directly from its address", async ({ page }) => {
+  await login(page);
+  for (const [path, heading] of [
+    ["/", "Tableau de bord"],
+    ["/requetes", "Requêtes DNS"],
+    ["/statistiques", "Statistiques"],
+    ["/listes", "Listes de blocage"],
+    ["/regles", "Règles"],
+    ["/appareils", "Appareils"],
+    ["/parametres", "Paramètres"],
+  ] as const) {
+    await page.goto(mydns.url + path);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+  expect(problems).toEqual([]);
+});
+
+test("the query log can be purged", async ({ page }) => {
+  await login(page);
+  await open(page, "Requêtes DNS");
+  await expect(page.getByText("www.example").first()).toBeVisible();
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.locator("button", { hasText: /purger|supprimer|vider/i }).click();
+  await expect(page.getByText("www.example")).toHaveCount(0);
+  expect(problems).toEqual([]);
+});

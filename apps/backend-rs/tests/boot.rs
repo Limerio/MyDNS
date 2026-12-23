@@ -2,11 +2,22 @@
 #![cfg(unix)]
 
 use std::{
+    collections::HashMap,
     ffi::OsStr,
-    io::{BufRead, BufReader, Read, Write},
-    net::TcpStream,
+    io::{BufRead, BufReader},
+    net::SocketAddr,
     os::unix::ffi::OsStrExt,
     process::{Child, ChildStdout, Command, Stdio},
+};
+
+use hickory_proto::rr::RecordType;
+use serde_json::{Value, json};
+
+mod support;
+use support::{
+    FakeUpstream, addresses,
+    app::{seed_source, serve_text},
+    ask_tcp, ask_udp, query,
 };
 
 struct Server {
@@ -54,37 +65,113 @@ impl Drop for Server {
     }
 }
 
-#[test]
-fn boots_on_sqlite_serves_health_and_stops_on_sigterm() {
+fn port_after(logs: &str) -> u16 {
+    logs.trim_end().rsplit(':').next().unwrap().parse().unwrap()
+}
+
+fn login(url: &str, http: &reqwest::Client) -> impl Future<Output = String> {
+    let body = json!({ "username": "admin", "password": "hunter2" }).to_string();
+    let request = http.post(format!("{url}/api/v1/auth/login")).body(body);
+    async move {
+        let reply = request.send().await.unwrap().text().await.unwrap();
+        let reply: Value = serde_json::from_str(&reply).unwrap();
+        reply["token"].as_str().unwrap().into()
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn filters_dns_end_to_end_and_keeps_its_state_across_a_restart() {
+    let hosts = "0.0.0.0 ads.example\n".to_owned();
+    let lists = serve_text(HashMap::from([("/hosts", hosts)])).await;
+    let upstream = FakeUpstream::answering(300).await;
     let dir = tempfile::tempdir().unwrap();
-    let data_dir = dir.path().join("data");
-    let mut server = Server::start(&[
+    seed_source(dir.path(), &format!("{lists}/hosts")).await;
+    let vars = [
         ("HTTP_PORT", "0"),
         ("DNS_PORT", "0"),
         ("DNS_BIND", "127.0.0.1"),
-        ("DATA_DIR", data_dir.to_str().unwrap()),
+        ("DATA_DIR", dir.path().to_str().unwrap()),
         ("ADMIN_PASSWORD", "hunter2"),
-    ]);
+    ];
+    let http = reqwest::Client::new();
 
-    let logs = server.logs_until("http server listening");
+    let mut server = Server::start(&vars);
+    let logs = server.logs_until("dns server listening");
     assert!(logs.contains("backend=sqlite"), "{logs}");
     assert!(
         logs.contains("JWT_SECRET is a public example value"),
         "{logs}"
     );
     assert!(!logs.contains("hunter2"), "{logs}");
-    assert!(data_dir.join("mydns.db").exists());
+    let dns = SocketAddr::from(([127, 0, 0, 1], port_after(&logs)));
+    let logs = server.logs_until("http server listening");
+    let url = format!("http://127.0.0.1:{}", port_after(&logs));
+    server.logs_until("blocklist index ready entries=1");
 
-    let port = logs.trim_end().rsplit(':').next().unwrap();
-    let mut stream = TcpStream::connect(format!("127.0.0.1:{port}")).unwrap();
-    stream
-        .write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-        .unwrap();
-    let mut response = String::new();
-    stream.read_to_string(&mut response).unwrap();
-    assert!(response.starts_with("HTTP/1.1 200 OK"), "{response}");
+    let health = http.get(format!("{url}/health")).send().await.unwrap();
+    assert_eq!(health.status(), 200);
+    let token = login(&url, &http).await;
+    let send = async |method: &str, path: &str, body: Value| {
+        let request = http
+            .request(method.parse().unwrap(), format!("{url}/api/v1{path}"))
+            .bearer_auth(&token)
+            .body(body.to_string());
+        let reply = request.send().await.unwrap();
+        assert!(reply.status().is_success(), "{method} {path}");
+        serde_json::from_str::<Value>(&reply.text().await.unwrap()).unwrap()
+    };
+    let upstreams = json!({ "upstreams": [upstream.address.to_string()] });
+    send("PATCH", "/settings", upstreams).await;
+    let rule = json!({ "type": "deny", "pattern": "*.casino.example", "patternType": "wildcard" });
+    send("POST", "/rules", rule).await;
 
+    let resolve = async |dns, domain: &str| {
+        let request = query(domain, RecordType::A);
+        let udp = ask_udp(dns, &request).await;
+        assert_eq!(addresses(&udp), addresses(&ask_tcp(dns, &request).await));
+        addresses(&udp).concat()
+    };
+    assert_eq!(resolve(dns, "ads.example").await, "0.0.0.0");
+    assert_eq!(resolve(dns, "www.casino.example").await, "0.0.0.0");
+    assert_eq!(resolve(dns, "www.example").await, "192.0.2.1");
+    assert_eq!(upstream.queries(), 1);
     server.terminate();
+
+    let mut server = Server::start(&vars);
+    let logs = server.logs_until("dns server listening");
+    assert!(logs.contains("blocklist index ready entries=1"), "{logs}");
+    let dns = SocketAddr::from(([127, 0, 0, 1], port_after(&logs)));
+    let logs = server.logs_until("http server listening");
+    let url = format!("http://127.0.0.1:{}", port_after(&logs));
+    assert_eq!(resolve(dns, "ads.example").await, "0.0.0.0");
+    assert_eq!(resolve(dns, "www.casino.example").await, "0.0.0.0");
+    assert_eq!(resolve(dns, "www.example").await, "192.0.2.1");
+
+    let token = login(&url, &http).await;
+    let overview = http
+        .get(format!("{url}/api/v1/queries"))
+        .bearer_auth(token)
+        .send();
+    let logs = overview.await.unwrap().text().await.unwrap();
+    let logs: Value = serde_json::from_str(&logs).unwrap();
+    assert!(logs["total"].as_i64().unwrap() >= 6, "{logs}");
+    server.terminate();
+}
+
+#[test]
+fn a_port_already_in_use_is_reported() {
+    let taken = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = taken.local_addr().unwrap().port().to_string();
+    let dir = tempfile::tempdir().unwrap();
+    let mut server = Server::start(&[
+        ("DATA_DIR", dir.path().to_str().unwrap()),
+        ("DNS_BIND", "127.0.0.1"),
+        ("DNS_PORT", &port),
+        ("HTTP_PORT", "0"),
+    ]);
+    let logs = server.logs_until("ERROR");
+    assert!(logs.contains(&format!("127.0.0.1:{port}")), "{logs}");
+    assert_eq!(server.child.wait().unwrap().code(), Some(1));
 }
 
 #[test]

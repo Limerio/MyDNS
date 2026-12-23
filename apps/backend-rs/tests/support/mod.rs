@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod app;
+
 use std::{
     collections::HashSet,
     net::SocketAddr,

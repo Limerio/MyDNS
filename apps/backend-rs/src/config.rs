@@ -28,6 +28,8 @@ pub struct Config {
     /// The HTTP server always listens on every interface, like the Node backend.
     pub http_port: u16,
     pub data_dir: PathBuf,
+    /// The built React app.
+    pub frontend_dir: PathBuf,
     pub admin_username: String,
     pub admin_password: Secret,
     pub jwt_secret: Secret,
@@ -160,6 +162,9 @@ impl Config {
             dns_addr: SocketAddr::new(dns_ip, dns_port),
             http_port: port("HTTP_PORT", get("HTTP_PORT")?, 3000)?,
             data_dir,
+            frontend_dir: get("FRONTEND_DIR")?
+                .unwrap_or_else(|| "apps/frontend/dist".into())
+                .into(),
             admin_username: get("ADMIN_USERNAME")?.unwrap_or_else(|| "admin".into()),
             admin_password: secret("ADMIN_PASSWORD", DEFAULT_ADMIN_PASSWORD)?,
             jwt_secret: secret("JWT_SECRET", DEFAULT_JWT_SECRET)?,

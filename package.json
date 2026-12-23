@@ -18,6 +18,8 @@
     "rust:check": "cargo check --workspace --all-targets --locked",
     "rust:test": "cargo test --workspace --locked",
     "rust:test:db": "./scripts/test-db.sh",
+    "test:e2e": "pnpm run build && cargo build --locked && pnpm --filter @mydns/e2e run test",
+    "rust:parity": "pnpm run build && cargo build --locked && node scripts/parity.mjs",
     "rust:lint": "cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D warnings"
   },
   "devDependencies": {
