@@ -11,7 +11,7 @@ const badgeVariants = cva(
         secondary: "border-border bg-secondary text-secondary-foreground",
         outline: "border-accent/40 text-foreground",
         blocked: "border-destructive/40 bg-destructive/15 text-destructive",
-        allowed: "border-accent/40 bg-accent/15 text-accent-foreground",
+        allowed: "border-accent/40 bg-accent/15 text-accent-foreground dark:text-accent",
         cached: "border-chart-3/40 bg-chart-3/15 text-chart-3",
       },
     },
