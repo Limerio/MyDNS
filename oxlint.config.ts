@@ -131,12 +131,6 @@ export default defineConfig({
       },
     },
     {
-      files: ["packages/shared/src/client.ts"],
-      rules: {
-        "typescript/no-unsafe-type-assertion": "off",
-      },
-    },
-    {
       files: ["packages/shared/src/schema.ts"],
       rules: {
         "mydns/no-comments": "off",

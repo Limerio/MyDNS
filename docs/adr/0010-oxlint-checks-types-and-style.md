@@ -12,4 +12,3 @@ The rules include the `recommended` and `strict` presets of typescript-eslint, l
 - A successful build does not mean the types are right. Run `pnpm lint`.
 - Error boundaries such as `LoadErrorBoundary` stay classes, because React has no function equivalent. `react/prefer-function-component` allows them by default.
 - With no comments in the code, the reason for a surprising choice belongs in an ADR.
-- Unsafe type assertions are banned, except in `packages/shared/src/client.ts`: TypeScript cannot follow the generic types of `openapi-fetch` there. The OpenAPI document backs those types, see [ADR 0013](0013-openapi-generated-from-the-handlers.md).

@@ -53,3 +53,30 @@ test("a proxy's error page has a default message", async () => {
   );
   await expect(api.GET("/api/v1/devices")).rejects.toThrow("Erreur serveur");
 });
+
+test("an empty answer resolves without data", async () => {
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response(null, { status: 204 })));
+  await expect(api.DELETE("/api/v1/queries")).resolves.toBeUndefined();
+});
+
+test("an error with an empty body has a default message", async () => {
+  vi.stubGlobal("fetch", () =>
+    Promise.resolve(new Response(null, { status: 503, headers: { "Content-Length": "0" } })),
+  );
+  await expect(api.GET("/api/v1/devices")).rejects.toThrow("Erreur serveur");
+});
+
+test("the query log export is read as a file or as text", async () => {
+  vi.stubGlobal("fetch", () => Promise.resolve(new Response("domain\nexample.com")));
+  const file = await api.GET("/api/v1/queries/export", { parseAs: "blob" });
+  expect(await file.text()).toBe("domain\nexample.com");
+  const text = await api.GET("/api/v1/queries/export", { parseAs: "text" });
+  expect(text).toBe("domain\nexample.com");
+});
+
+test("a refused export reports the server's message", async () => {
+  respond(400, { error: "Filtres invalides" });
+  await expect(api.GET("/api/v1/queries/export", { parseAs: "blob" })).rejects.toThrow(
+    "Filtres invalides",
+  );
+});

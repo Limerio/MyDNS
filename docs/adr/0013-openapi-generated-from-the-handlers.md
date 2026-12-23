@@ -11,3 +11,4 @@ The Rust code is the only description of the REST API. `aide` builds an OpenAPI 
 - `TestApp` checks every exchange of the API tests against the document.
 - The WebSocket and `/health` are not documented, but `LiveEvent` is among the schemas so that the frontend gets its type.
 - `/api/v1/openapi.json` needs no session: it describes the API and holds no data. There is no Swagger page, to keep the binary small.
+- The client passes explicit types to the `request` method of `openapi-fetch`. Its `GET` and `POST` methods accept unknown options and body fields, so a typo would compile.
