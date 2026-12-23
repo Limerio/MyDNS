@@ -20,10 +20,10 @@ async fn follows_whether_the_database_answers() {
         (status, serde_json::from_slice(&body).unwrap())
     };
 
-    let up = json!({ "status": "ok", "dns": false, "mongo": true });
+    let up = json!({ "status": "ok", "dns": true, "mongo": true });
     assert_eq!(health().await, (StatusCode::OK, up));
 
     storage.close().await;
-    let down = json!({ "status": "degraded", "dns": false, "mongo": false });
+    let down = json!({ "status": "degraded", "dns": true, "mongo": false });
     assert_eq!(health().await, (StatusCode::SERVICE_UNAVAILABLE, down));
 }

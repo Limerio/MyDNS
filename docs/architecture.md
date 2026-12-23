@@ -2,7 +2,7 @@
 
 The Rust backend in `apps/backend-rs` will replace the Node backend in `apps/backend`. The React app in `apps/frontend` stays as it is, so the HTTP API and WebSocket contracts are fixed by `packages/shared`.
 
-Today the crate loads its configuration, opens and seeds the database, serves `GET /health` and shuts down cleanly. It does not answer DNS queries yet. `deploy/` still ships the Node backend.
+Today the crate loads its configuration, opens and seeds the database, answers DNS queries from its cache and upstreams, serves `GET /health` and shuts down cleanly. It does not filter queries yet. `deploy/` still ships the Node backend.
 
 | Area | Ticket |
 |---|---|
@@ -58,6 +58,30 @@ Startup fails if the database does not answer. `connect` also applies the schema
 
 MongoDB 4.4.18 is the last release that runs on the Pi 3B's ARMv8.0 cores, so the driver must keep supporting MongoDB 4.4. PostgreSQL and MongoDB memory is not part of the budget below. On a Pi 3B, run them on another machine.
 
+## DNS engine
+
+`Engine::answer` is synchronous. It handles blocked, cached and refused queries inside the receive loop, without a task switch. Only a query that needs an upstream becomes a task.
+
+- `dns/wire.rs` reads and writes packets directly. `hickory-proto` is a test dependency: it checks our packets with an independent implementation.
+- On Linux there is one UDP socket per core, sharing the port with `SO_REUSEPORT`.
+- Each upstream has 4 connected UDP sockets, opened on first use. Every forwarded query gets a random ID, and an answer counts only if its ID and question match. A socket whose query failed is replaced, so a change of network address does not leave a dead socket behind.
+- The cache is an LRU split into 16 shards. The rate limiter keeps at most 4,096 clients. At most 4,096 queries wait for an upstream, and 256 TCP connections are open.
+
+It differs from the Node backend where that one gives wrong answers:
+
+| Case | Node | Rust |
+|---|---|---|
+| Transaction ID of a cached answer | The ID of the first query | The ID of the current query |
+| Types other than A, AAAA, CNAME, MX, TXT | Cached and logged as A | Kept apart, logged with their number |
+| TTL of a cached answer | Never decreases | Decreases with time |
+| Cache duration | At most 300 s, `cacheMaxTtl` has no effect | Lowest answer TTL, or SOA minimum when there is no answer, clamped between `cacheMinTtl` and `cacheMaxTtl` |
+| `SERVFAIL`, `REFUSED`, truncated answers | Cached up to 300 s | Not cached |
+| Truncated upstream answer | Passed on | Asked again over TCP |
+| Malformed query | No answer | `REFUSED` |
+| Domains in logs | Case of the query | Lower case |
+
+An upstream is an IP address, with an optional port: `1.1.1.1`, `1.1.1.1:5353` or `[2606:4700:4700::1111]:53`. Host names are ignored with a warning. If every upstream fails the answer is `REFUSED`, as in the Node backend.
+
 ## Raspberry Pi 3B budget
 
 The hardware is four Cortex-A53 cores at 1.2 GHz, 1 GB of RAM shared with the OS, 100 Mbit/s Ethernet and an SD card. These are targets. RDNS-7 measures them on ARM, RDNS-8 on the Pi itself.
@@ -107,12 +131,13 @@ These follow from the targets:
 | TLS | `rustls` with `aws-lc-rs` | No OpenSSL to cross-compile. The MongoDB driver requires `aws-lc-rs`, so `sqlx` uses it too rather than linking a second crypto library |
 | Logs | `tracing` | Structured fields, filtered with `RUST_LOG` |
 | Errors | `thiserror` | Typed errors per module |
+| Settings and upstreams swapped live | `arc-swap` | Readers never lock |
+| Cache eviction | `lru` | Constant time, and the hot names stay |
 
 Planned, to be confirmed by the ticket that adds them:
 
 | Need | Candidate | Ticket |
 |---|---|---|
-| DNS wire format | `hickory-proto` | RDNS-3 |
 | Swapping the index and rules | `arc-swap` | RDNS-4 |
 | Domain index | Sorted arena or `fst`, chosen by measured size and lookup time | RDNS-4 |
 | Rule patterns | `regex`. It has no lookaround or backreferences, unlike the JavaScript rules it replaces | RDNS-4 |

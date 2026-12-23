@@ -35,8 +35,7 @@ async fn health(State(storage): State<Arc<dyn Storage>>) -> (StatusCode, Json<He
     };
     let health = Health {
         status,
-        // No listener exists before RDNS-3.
-        dns: false,
+        dns: true,
         mongo,
     };
     (code, Json(health))

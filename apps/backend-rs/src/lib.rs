@@ -8,6 +8,7 @@ pub mod config;
 pub mod db;
 pub mod dns;
 pub mod filter;
+pub mod limiter;
 pub mod model;
 pub mod password;
 pub mod workers;

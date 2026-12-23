@@ -3,10 +3,20 @@ use std::{
     io::{self, IsTerminal},
     net::Ipv4Addr,
     process::ExitCode,
+    sync::Arc,
 };
 
-use mydns::{api, config::Config, db};
-use tokio::{net::TcpListener, signal};
+use mydns::{
+    api,
+    config::Config,
+    db,
+    dns::{Engine, Server},
+};
+use tokio::{
+    net::TcpListener,
+    signal,
+    sync::{mpsc, oneshot},
+};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
@@ -51,14 +61,24 @@ async fn run() -> Result<(), Box<dyn Error>> {
             return Ok(());
         }
     };
-    db::seed(
+    let settings = db::seed(
         &*storage,
         &config.admin_username,
         config.admin_password.expose(),
     )
     .await?;
     info!(backend = %config.database.backend(), "storage ready");
-    warn!("DNS engine not implemented yet, not listening for queries");
+
+    let (events, _) = mpsc::channel(1);
+    let engine = Arc::new(Engine::new(settings, Box::new(|_| None), events));
+    let dns = Server::bind(config.dns_addr)
+        .await
+        .map_err(|err| format!("cannot listen for DNS on {}: {err}", config.dns_addr))?;
+    info!(addr = %dns.address(), "dns server listening");
+    let (stop, stopped) = oneshot::channel::<()>();
+    let dns = tokio::spawn(dns.run(engine, async {
+        let _ = stopped.await;
+    }));
 
     let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, config.http_port)).await?;
     info!(addr = %listener.local_addr()?, "http server listening");
@@ -66,6 +86,8 @@ async fn run() -> Result<(), Box<dyn Error>> {
         .with_graceful_shutdown(shutdown)
         .await?;
 
+    let _ = stop.send(());
+    dns.await?;
     storage.close().await;
     info!("stopped");
     Ok(())

@@ -60,6 +60,8 @@ fn boots_on_sqlite_serves_health_and_stops_on_sigterm() {
     let data_dir = dir.path().join("data");
     let mut server = Server::start(&[
         ("HTTP_PORT", "0"),
+        ("DNS_PORT", "0"),
+        ("DNS_BIND", "127.0.0.1"),
         ("DATA_DIR", data_dir.to_str().unwrap()),
         ("ADMIN_PASSWORD", "hunter2"),
     ]);
