@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 const Skeleton = ({ className, ...props }: React.ComponentProps<"span">) => {
   return (
     <span
-      className={cn("block animate-pulse rounded-md bg-foreground/10", className)}
+      className={cn("block animate-pulse rounded-md bg-muted", className)}
       aria-hidden
       {...props}
     />

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { Pagination } from "@/components/queries/Pagination";
@@ -33,46 +33,36 @@ const DeviceDetailPage = () => {
             <ArrowLeft className="size-4" />
           </Link>
         </Button>
-        <div>
-          <h1 className="flex min-h-9 items-center font-heading text-3xl font-bold">
+        <div data-sky-quiet>
+          <h1 className="flex min-h-10 items-center text-3xl font-bold">
             {device ? (device.alias ?? device.ip) : <Skeleton className="h-6 w-48" />}
           </h1>
-          <p className="font-mono text-sm text-muted-foreground">{device?.ip ?? "—"}</p>
+          <p className="text-sm text-muted-foreground">{device?.ip ?? "—"}</p>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Requêtes</p>
-            <p className="font-heading text-2xl font-bold">
-              {device ? formatNumber(device.queryCount) : "—"}
-            </p>
+            <p className="text-2xl font-bold">{device ? formatNumber(device.queryCount) : "—"}</p>
           </CardContent>
         </Card>
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Bloquées</p>
-            <p className="font-heading text-2xl font-bold">
-              {device ? formatNumber(device.blockedCount) : "—"}
-            </p>
+            <p className="text-2xl font-bold">{device ? formatNumber(device.blockedCount) : "—"}</p>
           </CardContent>
         </Card>
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardContent className="pt-6">
             <p className="text-sm text-muted-foreground">Taux blocage</p>
-            <p className="font-heading text-2xl font-bold">
-              {device ? `${blockedPercent} %` : "—"}
-            </p>
+            <p className="text-2xl font-bold">{device ? `${blockedPercent} %` : "—"}</p>
           </CardContent>
         </Card>
       </div>
 
-      <Card className="relative">
-        <CardOverlay />
+      <Card>
         <CardHeader>
           <CardTitle>Requêtes récentes</CardTitle>
         </CardHeader>
@@ -95,11 +85,11 @@ const DeviceDetailPage = () => {
               </thead>
               <tbody>
                 {queries?.items.map((q) => (
-                  <tr key={q._id} className="border-b border-border/30">
+                  <tr key={q._id} className="border-b border-border/60">
                     <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">
                       {formatDate(q.timestamp)}
                     </td>
-                    <td className="py-2 pr-4 font-mono break-all">{q.domain}</td>
+                    <td className="py-2 pr-4 break-all">{q.domain}</td>
                     <td className="py-2 pr-4">
                       <ActionBadge action={q.action} />
                     </td>
@@ -115,14 +105,14 @@ const DeviceDetailPage = () => {
                 )}
               </tbody>
             </table>
-            {!queries && <SkeletonRows count={12} className="h-[39px] border-b border-border/30" />}
+            {!queries && <SkeletonRows count={12} className="h-[43px] border-b border-border/60" />}
           </div>
           <Pagination page={page} totalPages={queries?.totalPages} onChange={setPage} />
         </CardContent>
       </Card>
 
       {device && device.tags.length > 0 && (
-        <div className="flex gap-2">
+        <div className="flex gap-2" data-sky-quiet>
           {device.tags.map((tag) => (
             <Badge key={tag} variant="outline">
               {tag}

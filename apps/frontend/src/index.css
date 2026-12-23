@@ -1,169 +1,171 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
-
-/* System fonts stretched to the metrics of the web fonts, so a late swap keeps every line in place.
-   Each value is the web font's own metric divided by size-adjust. */
 @font-face {
-  font-family: "Geist Fallback";
-  src: local("Arial"), local("Liberation Sans"), local("Roboto");
-  size-adjust: 104.1%;
-  ascent-override: 96.54%;
-  descent-override: 28.34%;
-  line-gap-override: 0%;
+  font-family: "Mali";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/Mali-500.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Shippori Mincho Fallback";
-  font-weight: 400;
-  src: local("Times New Roman"), local("Liberation Serif"), local("Noto Serif");
-  size-adjust: 117.65%;
-  ascent-override: 98.6%;
-  descent-override: 24.48%;
-  line-gap-override: 0%;
+  font-family: "Mali";
+  font-weight: 600;
+  font-display: swap;
+  src: url("./fonts/Mali-600.woff2") format("woff2");
 }
 @font-face {
-  font-family: "Shippori Mincho Fallback";
+  font-family: "Mali";
   font-weight: 700;
-  src: local("Times New Roman Bold"), local("Liberation Serif Bold"), local("Noto Serif Bold");
-  size-adjust: 115.94%;
-  ascent-override: 100.06%;
-  descent-override: 24.84%;
+  font-display: swap;
+  src: url("./fonts/Mali-700.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Megitsune Burst";
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/MegitsuneBurst-Regular.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 500;
+  font-display: swap;
+  src: url("./fonts/ChakraPetch-500.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Chakra Petch";
+  font-weight: 700;
+  font-display: swap;
+  src: url("./fonts/ChakraPetch-700.woff2") format("woff2");
+}
+
+/* System fonts stretched to the metrics of Mali, so a late swap keeps every line in place.
+   Each value is Mali's own metric divided by size-adjust. */
+@font-face {
+  font-family: "Mali Fallback";
+  font-weight: 500;
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 112.23%;
+  ascent-override: 93.55%;
+  descent-override: 22.27%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Mali Fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Bold");
+  size-adjust: 106.75%;
+  ascent-override: 98.36%;
+  descent-override: 23.42%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Mali Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Bold");
+  size-adjust: 107.58%;
+  ascent-override: 97.6%;
+  descent-override: 23.24%;
   line-gap-override: 0%;
 }
 
+/* The Megitsune tokens, by theme. Names and values are the design system's own. */
+:root {
+  color-scheme: dark;
+  --bg-primary: #07070f;
+  --bg-secondary: #110d20;
+  --surface-raised: #1a1430;
+  --ink: #efeaff;
+  --ink-muted: #aca2cd;
+  --violet-faint: #2a1f4d;
+  --violet-line: #3d2d6e;
+  --violet-control: #7a5dca;
+  --violet: #8b5cf6;
+  --violet-hover: #a78bfa;
+  --on-violet: #07070f;
+  --violet-bright: #c4b0ff;
+  --nebula: #c77dff;
+  --danger: #f58ad8;
+  --focus-ring: var(--violet-bright);
+  --star-bright: #efeaff;
+  --star-violet: #b06bff;
+  --star-orchid: #c77dff;
+  --star-glow: #a041f0;
+  --shadow-navbar:
+    0 8px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(139, 92, 246, 0.15),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --glow-violet: 0 0 24px rgba(139, 92, 246, 0.45);
+  --event-cut: 12px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-primary: #f8f6ff;
+  --bg-secondary: #ede8fb;
+  --surface-raised: #ffffff;
+  --ink: #150e2b;
+  --ink-muted: #564b7a;
+  --violet-faint: #ddd3f7;
+  --violet-line: #c9baf0;
+  --violet-control: #7d5ccb;
+  --violet: #6d3be0;
+  --violet-hover: #5727c4;
+  --on-violet: #ffffff;
+  --violet-bright: #5423c2;
+  --nebula: #8e2bb8;
+  --danger: #9d1572;
+  --star-bright: #3b2a7a;
+  --star-violet: #6d3be0;
+  --star-orchid: #a23fd0;
+  --star-glow: #9b6bf5;
+  --shadow-navbar:
+    0 8px 32px rgba(21, 14, 43, 0.06), 0 0 0 1px rgba(109, 59, 224, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --shadow-card: 0 12px 32px rgba(84, 35, 194, 0.08);
+  --glow-violet: 0 0 24px rgba(109, 59, 224, 0.25);
+}
+
+/* Tailwind's own palette is cleared: every colour on screen has to be one of the tokens. */
 @theme {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --font-sans: "Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
-  --font-jp: "Shippori Mincho", "Shippori Mincho Fallback", ui-serif, Georgia, serif;
-  --font-heading: var(--font-jp);
+  --color-*: initial;
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--ink);
+  --color-card: var(--bg-secondary);
+  --color-popover: var(--surface-raised);
+  --color-primary: var(--violet);
+  --color-primary-hover: var(--violet-hover);
+  --color-primary-foreground: var(--on-violet);
+  --color-muted: var(--violet-faint);
+  --color-muted-foreground: var(--ink-muted);
+  --color-bright: var(--violet-bright);
+  --color-live: var(--nebula);
+  --color-destructive: var(--danger);
+  --color-border: var(--violet-line);
+  --color-control: var(--violet-control);
 
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-blocked: var(--blocked);
-  --color-cached: var(--cached);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-}
+  --font-sans: "Mali", "Mali Fallback", "Nunito", system-ui, sans-serif;
+  --font-event: "Megitsune Burst", "Chakra Petch", Impact, sans-serif;
+  --font-event-text: "Chakra Petch", "Mali", system-ui, sans-serif;
 
-:root {
-  --radius: 0.625rem;
-  --background: oklch(0.95 0.025 295);
-  --foreground: oklch(0.28 0.08 295);
-  --card: oklch(0.98 0.012 295);
-  --card-foreground: oklch(0.28 0.08 295);
-  --popover: oklch(0.98 0.012 295);
-  --popover-foreground: oklch(0.28 0.08 295);
-  --primary: oklch(0.58 0.2 27);
-  --primary-foreground: oklch(0.98 0.01 295);
-  --secondary: oklch(0.92 0.03 288);
-  --secondary-foreground: oklch(0.35 0.08 295);
-  --muted: oklch(0.92 0.025 289);
-  --muted-foreground: oklch(0.52 0.04 285);
-  --accent: oklch(0.78 0.1 78);
-  --accent-foreground: oklch(0.25 0.06 295);
-  --destructive: oklch(0.55 0.22 27);
-  --blocked: oklch(0.48 0.2 27);
-  --cached: oklch(0.5 0.14 303);
-  --border: oklch(0.72 0.1 78 / 0.28);
-  --input: oklch(0.96 0.015 295);
-  --ring: oklch(0.58 0.2 27);
-  --chart-1: oklch(0.58 0.2 27);
-  --chart-2: oklch(0.72 0.1 78);
-  --chart-3: oklch(0.55 0.14 303);
-  --chart-4: oklch(0.48 0.12 288);
-  --chart-5: oklch(0.62 0.1 285);
-  --sidebar: oklch(0.93 0.03 295);
-  --sidebar-foreground: oklch(0.28 0.08 295);
-  --sidebar-primary: oklch(0.58 0.2 27);
-  --sidebar-primary-foreground: oklch(0.98 0.01 295);
-  --sidebar-accent: oklch(0.9 0.035 288);
-  --sidebar-accent-foreground: oklch(0.35 0.08 295);
-  --sidebar-border: oklch(0.72 0.1 78 / 0.22);
-  --sidebar-ring: oklch(0.58 0.2 27);
-  --shadow-card:
-    0 0 0 1px oklch(0.72 0.1 78 / 0.15), 0 8px 32px -8px oklch(0.5 0.08 295 / 0.25),
-    0 0 24px -8px oklch(0.58 0.2 27 / 0.12);
-  --shadow-panel: 0 0 0 1px oklch(0.72 0.1 78 / 0.12), 0 12px 40px -12px oklch(0.5 0.08 295 / 0.2);
-  --shadow-nav: 0 4px 24px -4px oklch(0.5 0.08 295 / 0.15);
-  --shadow-footer: 0 -4px 24px -4px oklch(0.5 0.08 295 / 0.1);
-  --shadow-popover: 0 8px 32px -8px oklch(0.5 0.08 295 / 0.3);
-}
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.625rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.75rem;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-3xl--letter-spacing: -0.01em;
 
-.dark {
-  --background: oklch(0.09 0.08 292);
-  --foreground: oklch(0.92 0.02 295);
-  --card: oklch(0.14 0.09 288);
-  --card-foreground: oklch(0.92 0.02 295);
-  --popover: oklch(0.14 0.09 288);
-  --popover-foreground: oklch(0.92 0.02 295);
-  --primary: oklch(0.58 0.2 27);
-  --primary-foreground: oklch(0.98 0.01 295);
-  --secondary: oklch(0.18 0.08 289);
-  --secondary-foreground: oklch(0.88 0.02 295);
-  --muted: oklch(0.16 0.07 288);
-  --muted-foreground: oklch(0.65 0.04 285);
-  --accent: oklch(0.72 0.1 78);
-  --accent-foreground: oklch(0.15 0.06 295);
-  --destructive: oklch(0.55 0.22 27);
-  --blocked: oklch(0.67 0.2 27);
-  --cached: oklch(0.67 0.14 303);
-  --border: oklch(0.72 0.1 78 / 0.22);
-  --input: oklch(0.12 0.06 292);
-  --ring: oklch(0.58 0.2 27);
-  --chart-1: oklch(0.58 0.2 27);
-  --chart-2: oklch(0.72 0.1 78);
-  --chart-3: oklch(0.55 0.14 303);
-  --chart-4: oklch(0.48 0.12 288);
-  --chart-5: oklch(0.62 0.1 285);
-  --sidebar: oklch(0.11 0.08 292);
-  --sidebar-foreground: oklch(0.92 0.02 295);
-  --sidebar-primary: oklch(0.58 0.2 27);
-  --sidebar-primary-foreground: oklch(0.98 0.01 295);
-  --sidebar-accent: oklch(0.16 0.08 289);
-  --sidebar-accent-foreground: oklch(0.88 0.02 295);
-  --sidebar-border: oklch(0.72 0.1 78 / 0.18);
-  --sidebar-ring: oklch(0.58 0.2 27);
-  --shadow-card:
-    0 0 0 1px oklch(0.72 0.1 78 / 0.12), 0 24px 80px -24px oklch(0.12 0.1 295 / 0.92),
-    0 0 60px -12px oklch(0.58 0.2 27 / 0.2);
-  --shadow-panel: 0 0 0 1px oklch(0.72 0.1 78 / 0.1), 0 24px 64px -16px oklch(0.1 0.1 295 / 0.85);
-  --shadow-nav: 0 8px 32px -8px oklch(0.08 0.08 295 / 0.9);
-  --shadow-footer: 0 -8px 32px -8px oklch(0.08 0.08 295 / 0.7);
-  --shadow-popover: 0 16px 48px -12px oklch(0.08 0.1 295 / 0.95);
+  --radius-*: initial;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
 }
 
 @layer base {
@@ -171,25 +173,71 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans tabular-nums antialiased;
+    @apply bg-background text-foreground font-sans font-medium antialiased;
   }
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: var(--font-heading);
+}
+
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* An event surface: top-left and bottom-right corners cut on the diagonal, border included. */
+@utility event-surface {
+  isolation: isolate;
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--violet-control);
+    clip-path: polygon(
+      var(--event-cut) 0,
+      100% 0,
+      100% calc(100% - var(--event-cut)),
+      calc(100% - var(--event-cut)) 100%,
+      0 100%,
+      0 var(--event-cut)
+    );
+  }
+  &::after {
+    inset: 1px;
+    background: var(--surface-raised);
+  }
+}
+
+@utility event-title {
+  font: 400 1.75rem/2rem var(--font-event);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+@utility animate-event {
+  animation: event-open 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes event-open {
+  from {
+    opacity: 0;
+    scale: 1 0.6;
   }
 }
 
 .ts-chart-host {
-  color: var(--muted-foreground);
-  --ts-chart-tooltip-background: var(--popover);
-  --ts-chart-tooltip-color: var(--popover-foreground);
-  --ts-chart-tooltip-border: 1px solid var(--border);
-  --ts-chart-tooltip-shadow: var(--shadow-popover);
-  --ts-chart-tooltip-font: 500 0.75rem/1.4 var(--font-sans);
+  color: var(--ink-muted);
+  --ts-chart-tooltip-background: transparent;
+  --ts-chart-tooltip-color: var(--ink);
+  --ts-chart-tooltip-border: 0;
+  --ts-chart-tooltip-shadow: none;
+  --ts-chart-tooltip-font: 500 0.875rem/1.25rem var(--font-event-text);
+  --ts-chart-tooltip-padding: 0.5rem 0.75rem;
+}
+.ts-chart-tooltip {
+  --event-cut: 8px;
+  @apply event-surface;
 }
 
 ::view-transition {

@@ -221,12 +221,6 @@ importers:
 
   apps/frontend:
     dependencies:
-      '@fontsource-variable/geist':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/shippori-mincho':
-        specifier: ^5.3.1
-        version: 5.3.1
       '@mydns/shared':
         specifier: workspace:*
         version: link:../../packages/shared
@@ -430,12 +424,6 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
-
-  '@fontsource-variable/geist@5.3.1':
-    resolution: {integrity: sha512-s87HOQJ5W0CjbcUleorSPFCZHs/P8i/a3Pl/OWU6U0LAKJAY01HuwVe2JRshu0agZCQnuf8SYDZDp0RuBWN38w==}
-
-  '@fontsource/shippori-mincho@5.3.1':
-    resolution: {integrity: sha512-DaXHjE31B2TG8iuP7iW/RxwpzAa2pcPOQ6VHJDGkRIETO3gw5aLOHycL2Va1Kdft9t5TUyeBQqdrnjQK/57Ebw==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2860,10 +2848,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.12': {}
-
-  '@fontsource-variable/geist@5.3.1': {}
-
-  '@fontsource/shippori-mincho@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

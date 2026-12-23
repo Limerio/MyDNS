@@ -286,7 +286,7 @@ test("the query log can be purged", async ({ page }) => {
   await open(page, "Requêtes DNS");
   await expect(page.getByText("www.example").first()).toBeVisible();
   const purge = page.getByRole("button", { name: "Purger les logs" });
-  const dialog = page.getByRole("alertdialog", { name: "Supprimer tous les logs ?" });
+  const dialog = page.getByRole("alertdialog", { name: "Purger les logs ?" });
   await purge.click();
   await dialog.getByRole("button", { name: "Annuler" }).click();
   await expect(dialog).toHaveCount(0);

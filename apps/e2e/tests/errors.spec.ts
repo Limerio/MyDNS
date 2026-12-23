@@ -247,7 +247,7 @@ test("invalid fields show their error, are not sent, and recover once corrected"
 
 test("the security policy lets every font load", async ({ page }) => {
   await page.goto(mydns.url);
-  await expect.poll(() => page.evaluate(() => document.fonts.size)).toBeGreaterThan(50);
+  await expect.poll(() => page.evaluate(() => document.fonts.size)).toBe(9);
   const blocked = await page.evaluate(async () => {
     const fonts = [...document.fonts].filter(({ family }) => !family.includes("Fallback"));
     const loads = await Promise.allSettled(fonts.map((font) => font.load()));

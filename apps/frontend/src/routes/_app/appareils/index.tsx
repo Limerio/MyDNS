@@ -7,7 +7,7 @@ import { Eye, Pencil } from "lucide-react";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { devicesQuery, updateDeviceMutation } from "@/api/devices";
 import { aliasSchema } from "@/lib/schemas";
@@ -32,7 +32,7 @@ const AliasForm = ({ device, onSave }: AliasFormProps) => {
     <form.AppForm>
       <form.Form id={ALIAS_FORM_ID}>
         <form.AppField name="alias">
-          {(field) => <field.TextField label="Alias" hideLabel className="h-8 w-40" />}
+          {(field) => <field.TextField label="Alias" hideLabel className="w-40" />}
         </form.AppField>
       </form.Form>
     </form.AppForm>
@@ -51,17 +51,16 @@ const DevicesPage = () => {
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-bold">Appareils</h1>
+      <div data-sky-quiet>
+        <h1 className="text-3xl font-bold">Appareils</h1>
         {devices ? (
           <p className="text-muted-foreground">{devices.length} appareils détectés sur le réseau</p>
         ) : (
-          <SkeletonRows count={1} className="h-6" />
+          <SkeletonRows count={1} className="h-6.5" />
         )}
       </div>
 
-      <Card className="relative">
-        <CardOverlay />
+      <Card>
         <CardHeader>
           <CardTitle>Clients DNS</CardTitle>
         </CardHeader>
@@ -80,15 +79,18 @@ const DevicesPage = () => {
             <tbody>
               {!devices &&
                 Array.from({ length: 5 }, (_, i) => (
-                  <tr key={i} className="h-[53px] border-b border-border/30">
+                  <tr
+                    key={i}
+                    className="h-[49px] pointer-coarse:h-[61px] border-b border-border/60"
+                  >
                     <td colSpan={6}>
                       <Skeleton className="h-3 w-2/5" />
                     </td>
                   </tr>
                 ))}
               {devices?.map((d) => (
-                <tr key={d._id} className="border-b border-border/30">
-                  <td className="py-2 pr-4 font-mono break-all">{d.ip}</td>
+                <tr key={d._id} className="border-b border-border/60">
+                  <td className="py-2 pr-4 break-all">{d.ip}</td>
                   <td className="py-2 pr-4">
                     {editingId === d._id ? (
                       <AliasForm device={d} onSave={(alias) => handleSave(d._id, alias)} />
@@ -98,7 +100,7 @@ const DevicesPage = () => {
                   </td>
                   <td className="py-2 pr-4">{formatNumber(d.queryCount)}</td>
                   <td className="py-2 pr-4">
-                    <Badge variant="blocked">{formatNumber(d.blockedCount)}</Badge>
+                    <Badge variant="soft">{formatNumber(d.blockedCount)}</Badge>
                   </td>
                   <td className="py-2 pr-4 text-muted-foreground">{formatDate(d.lastSeen)}</td>
                   <td className="py-2">
@@ -114,7 +116,7 @@ const DevicesPage = () => {
                         </Link>
                       </Button>
                       {editingId === d._id ? (
-                        <Button key="save" type="submit" form={ALIAS_FORM_ID} size="sm">
+                        <Button key="save" type="submit" form={ALIAS_FORM_ID}>
                           Sauver
                         </Button>
                       ) : (

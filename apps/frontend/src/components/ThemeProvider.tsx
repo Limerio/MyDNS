@@ -17,9 +17,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   });
 
   useEffect(() => {
-    const root = document.documentElement;
-    if (theme === "dark") root.classList.add("dark");
-    else root.classList.remove("dark");
+    document.documentElement.dataset.theme = theme;
     localStorage.setItem("mydns_theme", theme);
   }, [theme]);
 

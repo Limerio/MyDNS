@@ -4,23 +4,19 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-160 ease-out motion-safe:hover:scale-[1.03] motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  "focus-ring inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-sm font-bold whitespace-nowrap transition-[background-color,border-color,box-shadow,scale] duration-160 ease-out motion-safe:enabled:hover:scale-[1.03] motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 pointer-coarse:h-11 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-primary/90 shadow-[0_0_28px_oklch(0.58_0.2_27/0.35)]",
-        destructive: "bg-destructive text-white hover:bg-destructive/90",
-        outline: "border border-accent/40 bg-background/60 hover:bg-accent/10",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent/10",
-        link: "text-primary underline-offset-4 hover:underline",
+          "bg-primary text-primary-foreground enabled:hover:bg-primary-hover enabled:hover:shadow-(--glow-violet)",
+        destructive: "border-destructive text-destructive enabled:hover:bg-destructive/8",
+        outline: "border-control enabled:hover:bg-muted",
+        ghost: "text-bright hover:bg-muted",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
-        lg: "h-10 rounded-md px-6",
-        icon: "size-9 motion-safe:hover:scale-[1.06]",
+        default: "",
+        icon: "size-8 rounded-sm px-0 text-foreground pointer-coarse:size-11 motion-safe:hover:scale-[1.06]",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

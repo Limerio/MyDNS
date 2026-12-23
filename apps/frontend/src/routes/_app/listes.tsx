@@ -3,7 +3,7 @@ import type { SyncStatus } from "@mydns/shared";
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, RefreshCw, Trash2 } from "lucide-react";
+import { Plus, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -12,7 +12,7 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { SwapText } from "@/components/ui/swap-text";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Row, Rows } from "@/components/ui/row-presence";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import {
@@ -27,9 +27,9 @@ import { sourceSchema } from "@/lib/schemas";
 import { formatDate, formatNumber } from "@/lib/utils";
 
 const STATUS_VARIANT = {
-  ok: "allowed",
-  error: "blocked",
-  pending: "secondary",
+  ok: "soft",
+  error: "danger",
+  pending: "outline",
 } as const satisfies Record<SyncStatus, string>;
 
 const BlocklistsPage = () => {
@@ -62,15 +62,15 @@ const BlocklistsPage = () => {
   return (
     <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-72">
-          <h1 className="font-heading text-3xl font-bold">Listes de blocage</h1>
+        <div className="min-w-72" data-sky-quiet>
+          <h1 className="text-3xl font-bold">Listes de blocage</h1>
           {status ? (
             <div className="text-muted-foreground">
               <p>{formatNumber(status.entryCount)} entrées</p>
               <p>Dernière sync : {status.lastSyncAt ? formatDate(status.lastSyncAt) : "Jamais"}</p>
             </div>
           ) : (
-            <SkeletonRows count={2} className="h-6" />
+            <SkeletonRows count={2} className="h-6.5" />
           )}
         </div>
         <div className="flex gap-2">
@@ -108,26 +108,26 @@ const BlocklistsPage = () => {
         </div>
       </div>
 
-      <Card className="relative">
-        <CardOverlay />
+      <Card>
         <CardHeader>
           <CardTitle>Sources</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          {!sources && <SkeletonRows count={2} className="h-[81px] border-b border-border/30" />}
+          {!sources && <SkeletonRows count={2} className="h-[81px] border-b border-border/60" />}
           {sources && (
             <Rows className="-mb-4">
               {sources.map((s) => (
                 <Row key={s._id} className="pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/30 pb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/60 pb-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-medium">{s.name}</span>
-                        <Badge variant={STATUS_VARIANT[s.lastSyncStatus]}>{s.lastSyncStatus}</Badge>
+                        <Badge variant={STATUS_VARIANT[s.lastSyncStatus]}>
+                          {s.lastSyncStatus === "error" && <TriangleAlert />}
+                          {s.lastSyncStatus}
+                        </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground font-mono truncate max-w-lg">
-                        {s.url}
-                      </p>
+                      <p className="text-xs text-muted-foreground truncate max-w-lg">{s.url}</p>
                       <p className="text-xs text-muted-foreground">
                         {s.format} · {formatNumber(s.entryCount)} entrées
                       </p>

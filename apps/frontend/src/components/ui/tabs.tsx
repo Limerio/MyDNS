@@ -42,7 +42,7 @@ const TabsList = ({ className, ...props }: React.ComponentProps<typeof TabsPrimi
   return (
     <TabsPrimitive.List
       className={cn(
-        "isolate inline-flex h-9 items-center justify-center rounded-lg bg-muted/50 p-1 text-muted-foreground",
+        "isolate inline-flex h-12 items-center justify-center gap-1 self-start rounded-md border bg-card p-1 text-muted-foreground",
         className,
       )}
       {...props}
@@ -61,7 +61,7 @@ const TabsTrigger = ({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "relative inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-sm font-medium ring-offset-background transition-colors duration-250 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground",
+        "focus-ring relative inline-flex h-full cursor-pointer items-center justify-center rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-250 hover:text-foreground disabled:pointer-events-none disabled:opacity-45 data-[state=active]:text-bright",
         className,
       )}
       value={value}
@@ -71,7 +71,7 @@ const TabsTrigger = ({
         <motion.span
           layoutId={active.pillId}
           layoutDependency={active.value}
-          className="absolute inset-0 -z-10 bg-background shadow-sm"
+          className="absolute inset-0 -z-10 bg-muted"
           style={{ borderRadius: 8 }}
         />
       )}

@@ -5,7 +5,7 @@ const Card = ({ className, ...props }: React.ComponentProps<"div">) => {
   return (
     <div
       className={cn(
-        "bg-card/85 text-card-foreground flex flex-col gap-6 rounded-xl border border-border backdrop-blur-md overflow-hidden shadow-(--shadow-card)",
+        "flex flex-col gap-4 overflow-hidden rounded-lg border border-border bg-card/90 text-foreground shadow-(--shadow-card)",
         className,
       )}
       {...props}
@@ -14,15 +14,11 @@ const Card = ({ className, ...props }: React.ComponentProps<"div">) => {
 };
 
 const CardHeader = ({ className, ...props }: React.ComponentProps<"div">) => {
-  return (
-    <div className={cn("flex flex-col gap-1.5 px-6 pt-6 relative z-10", className)} {...props} />
-  );
+  return <div className={cn("flex flex-col gap-1.5 px-6 pt-6", className)} {...props} />;
 };
 
 const CardTitle = ({ className, ...props }: React.ComponentProps<"div">) => {
-  return (
-    <div className={cn("font-heading text-xl leading-none font-bold", className)} {...props} />
-  );
+  return <div className={cn("text-xl font-bold", className)} {...props} />;
 };
 
 const CardDescription = ({ className, ...props }: React.ComponentProps<"div">) => {
@@ -30,16 +26,7 @@ const CardDescription = ({ className, ...props }: React.ComponentProps<"div">) =
 };
 
 const CardContent = ({ className, ...props }: React.ComponentProps<"div">) => {
-  return <div className={cn("px-6 pb-6 relative z-10", className)} {...props} />;
+  return <div className={cn("px-6 pb-6", className)} {...props} />;
 };
 
-const CardOverlay = () => {
-  return (
-    <div
-      className="pointer-events-none absolute inset-0 bg-linear-to-br from-primary/8 via-transparent to-accent/10"
-      aria-hidden
-    />
-  );
-};
-
-export { Card, CardHeader, CardTitle, CardDescription, CardContent, CardOverlay };
+export { Card, CardHeader, CardTitle, CardDescription, CardContent };

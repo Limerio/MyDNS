@@ -1,5 +1,5 @@
 import { useLiveStore } from "@/stores/live";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { formatDate, formatTime } from "@/lib/utils";
 
@@ -8,15 +8,14 @@ export const QueryFeed = () => {
   const connected = useLiveStore((s) => s.connected);
 
   return (
-    <Card className="relative">
-      <CardOverlay />
+    <Card>
       <CardHeader>
         <CardTitle>
           <h2>Flux en direct</h2>
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-80 divide-y divide-border/30 overflow-y-auto text-sm">
+        <div className="h-80 divide-y divide-border/60 overflow-y-auto text-sm">
           {queries.length === 0 && (
             <p className="text-muted-foreground">
               {connected
@@ -27,9 +26,9 @@ export const QueryFeed = () => {
           {queries.map((q) => (
             <div
               key={q.id}
-              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,3fr)_5rem_minmax(0,1fr)_4.5rem]"
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,3fr)_6.5rem_minmax(0,1fr)_4.5rem]"
             >
-              <span className="truncate font-mono" title={q.domain}>
+              <span className="truncate" title={q.domain}>
                 {q.domain}
               </span>
               <span className="justify-self-end sm:justify-self-start">

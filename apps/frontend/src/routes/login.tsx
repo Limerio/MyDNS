@@ -1,11 +1,9 @@
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Flame, Sparkles } from "lucide-react";
 import { useAppForm } from "@/components/form/useAppForm";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorText } from "@/components/ui/error-text";
-import { BackgroundLayers } from "@/components/layout/Header";
 import { loginMutation } from "@/api/auth";
 import { ActivityChart, prefetchChart } from "@/lib/charts";
 import { loginSchema } from "@/lib/schemas";
@@ -23,16 +21,10 @@ const LoginPage = () => {
   });
 
   return (
-    <div className="relative isolate flex min-h-screen w-full items-center justify-center px-4">
-      <BackgroundLayers />
-      <Card className="relative w-full max-w-md">
-        <CardOverlay />
+    <div className="flex min-h-screen w-full items-center justify-center px-4">
+      <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-2 flex items-center gap-2">
-            <Flame className="size-8 text-primary" />
-            <Sparkles className="size-5 text-accent" />
-          </div>
-          <CardTitle className="text-2xl">MyDNS</CardTitle>
+          <CardTitle className="text-3xl text-bright">MyDNS</CardTitle>
           <p className="text-sm text-muted-foreground">Filtrage DNS pour homelab</p>
         </CardHeader>
         <CardContent>

@@ -5,23 +5,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { Plus, Trash2 } from "lucide-react";
 import type * as z from "zod/mini";
+import { DangerDialog } from "@/components/DangerDialog";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Row, Rows } from "@/components/ui/row-presence";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
 import { ruleSchema } from "@/lib/schemas";
 
@@ -48,33 +40,23 @@ const DeleteRuleButton = ({ rule }: { rule: Rule }) => {
   const deleteRule = useMutation(deleteRuleMutation);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
+    <DangerDialog
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
         <Button variant="ghost" size="icon" aria-label={`Supprimer la règle ${rule.pattern}`}>
           <Trash2 className="size-4 text-destructive" />
         </Button>
-      </DialogTrigger>
-      <DialogContent role="alertdialog">
-        <DialogTitle>Supprimer la règle ?</DialogTitle>
-        <ErrorNotice />
-        <DialogDescription>
-          <span className="font-mono break-all text-foreground">{rule.pattern}</span> sera retiré de
-          la {rule.type === "deny" ? "blacklist" : "whitelist"}.
-        </DialogDescription>
-        <div className="mt-6 flex justify-end gap-2">
-          <DialogClose asChild>
-            <Button variant="outline">Annuler</Button>
-          </DialogClose>
-          <Button
-            variant="destructive"
-            disabled={deleteRule.isPending}
-            onClick={() => deleteRule.mutate(rule._id, { onSuccess: () => setOpen(false) })}
-          >
-            Supprimer
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      }
+      title="Supprimer la règle ?"
+      acceptLabel="Supprimer"
+      declineLabel="Annuler"
+      onAccept={() => deleteRule.mutate(rule._id, { onSuccess: () => setOpen(false) })}
+      pending={deleteRule.isPending}
+    >
+      <span className="break-all text-bright">{rule.pattern}</span> sera retiré de la{" "}
+      {rule.type === "deny" ? "blacklist" : "whitelist"}.
+    </DangerDialog>
   );
 };
 
@@ -85,7 +67,12 @@ interface RuleListProps {
 
 const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
   <div className="space-y-2">
-    {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
+    {!rules && (
+      <SkeletonRows
+        count={3}
+        className="h-[49px] pointer-coarse:h-[61px] border-b border-border/60"
+      />
+    )}
     {rules && (
       <div>
         <Rows className="text-sm text-muted-foreground">
@@ -98,9 +85,9 @@ const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
         <Rows className="-mb-2">
           {rules.map((r) => (
             <Row key={r._id} className="pb-2">
-              <div className="flex items-center justify-between border-b border-border/30 py-2">
+              <div className="flex items-center justify-between border-b border-border/60 py-2">
                 <div>
-                  <span className="font-mono text-sm">{r.pattern}</span>
+                  <span className="text-sm">{r.pattern}</span>
                   {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
                 </div>
                 <div className="flex items-center gap-2">
@@ -144,13 +131,12 @@ const RulesPage = () => {
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-bold">Règles</h1>
+      <div data-sky-quiet>
+        <h1 className="text-3xl font-bold">Règles</h1>
         <p className="text-muted-foreground">Whitelist et blacklist manuelles</p>
       </div>
 
-      <Card className="relative">
-        <CardOverlay />
+      <Card>
         <CardHeader>
           <CardTitle>Ajouter une règle</CardTitle>
         </CardHeader>
@@ -199,16 +185,14 @@ const RulesPage = () => {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="deny">
-          <Card className="relative">
-            <CardOverlay />
+          <Card>
             <CardContent className="pt-6">
               <RuleList rules={denyRules} emptyLabel="Aucune règle de blocage" />
             </CardContent>
           </Card>
         </TabsContent>
         <TabsContent value="allow">
-          <Card className="relative">
-            <CardOverlay />
+          <Card>
             <CardContent className="pt-6">
               <RuleList rules={allowRules} emptyLabel="Aucune règle d'autorisation" />
             </CardContent>

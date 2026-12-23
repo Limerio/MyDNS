@@ -8,8 +8,8 @@ import { formatNumber } from "@/lib/utils";
 const DAY_MS = 86_400_000;
 
 export const SERIES = [
-  { field: "total", name: "Total", color: "var(--muted-foreground)" },
-  { field: "blocked", name: "Bloquées", color: "var(--chart-1)" },
+  { field: "total", name: "Total", color: "var(--violet-control)" },
+  { field: "blocked", name: "Bloquées", color: "var(--violet-bright)" },
 ] as const;
 
 export interface TimelineRow {
@@ -67,7 +67,7 @@ const formatWholeCount = (count: number): string =>
 export const countScale = {
   scale: scaleLinear,
   nice: true,
-  grid: { stroke: "var(--border)", strokeOpacity: 1, strokeDasharray: "3 3" },
+  grid: { stroke: "var(--violet-line)", strokeOpacity: 1, strokeDasharray: "3 3" },
   axis: {
     line: false,
     ticks: { count: 5, format: formatWholeCount, size: 0, padding: 8 },

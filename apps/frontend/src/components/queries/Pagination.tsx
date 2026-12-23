@@ -9,7 +9,7 @@ interface PaginationProps {
 export const Pagination = ({ page, totalPages, onChange }: PaginationProps) => {
   return (
     <div className="mt-4 flex items-center justify-between">
-      <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
+      <Button variant="outline" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         Précédent
       </Button>
       <span className="min-w-24 text-sm text-muted-foreground">
@@ -17,7 +17,7 @@ export const Pagination = ({ page, totalPages, onChange }: PaginationProps) => {
       </span>
       <Button
         variant="outline"
-        size="sm"
+
         disabled={page >= (totalPages ?? 1)}
         onClick={() => onChange(page + 1)}
       >

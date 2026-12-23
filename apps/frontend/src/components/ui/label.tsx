@@ -3,11 +3,7 @@ import { cn } from "@/lib/utils";
 
 const Label = ({ className, htmlFor, ...props }: React.ComponentProps<"label">) => {
   return (
-    <label
-      htmlFor={htmlFor}
-      className={cn("text-sm font-medium leading-none", className)}
-      {...props}
-    />
+    <label htmlFor={htmlFor} className={cn("block text-sm font-semibold", className)} {...props} />
   );
 };
 

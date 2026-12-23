@@ -4,18 +4,11 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
+import { DangerDialog } from "@/components/DangerDialog";
 import { OptionSelect } from "@/components/OptionSelect";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { Pagination } from "@/components/queries/Pagination";
@@ -25,7 +18,7 @@ import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useScrollTop } from "@/lib/useScrollTop";
 
 const COLUMNS =
-  "md:grid-cols-[minmax(9.5rem,1fr)_3fr_minmax(7.25rem,1fr)_minmax(4.5rem,1fr)_4.5rem]";
+  "md:grid-cols-[minmax(10rem,1fr)_3fr_minmax(7.25rem,1fr)_minmax(6.5rem,1fr)_4.5rem]";
 const ACTIONS = [
   { value: "all", label: "Toutes les actions" },
   { value: "allowed", label: "Autorisées" },
@@ -33,7 +26,7 @@ const ACTIONS = [
   { value: "cached", label: "Cache" },
 ] as const;
 const ROW_HEIGHT = { phone: 64, wide: 40 };
-const ROW_CLASS = "h-16 border-b border-border/30 md:h-10";
+const ROW_CLASS = "h-16 border-b border-border/60 md:h-10";
 
 const QueriesPage = () => {
   "use no memo";
@@ -41,6 +34,7 @@ const QueriesPage = () => {
   const [page, setPage] = useState(1);
   const [domain, setDomain] = useState("");
   const [action, setAction] = useState<QueryAction | "">("");
+  const [purgeOpen, setPurgeOpen] = useState(false);
   const parentRef = useRef<HTMLDivElement>(null);
 
   const { data, isPlaceholderData } = useQuery(queryLogQuery({ page, domain, action }));
@@ -74,41 +68,34 @@ const QueriesPage = () => {
   return (
     <div className="w-full space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-3xl font-bold">Requêtes DNS</h1>
+        <div data-sky-quiet>
+          <h1 className="text-3xl font-bold">Requêtes DNS</h1>
           {data ? (
             <p className="text-muted-foreground">{data.total} requêtes enregistrées</p>
           ) : (
-            <SkeletonRows count={1} className="h-6 w-56" />
+            <SkeletonRows count={1} className="h-6.5 w-56" />
           )}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={handleExport}>
             <Download className="size-4" /> Exporter CSV
           </Button>
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button variant="destructive" size="sm">
+          <DangerDialog
+            open={purgeOpen}
+            onOpenChange={setPurgeOpen}
+            trigger={
+              <Button variant="destructive">
                 <Trash2 className="size-4" /> Purger les logs
               </Button>
-            </DialogTrigger>
-            <DialogContent role="alertdialog">
-              <DialogTitle>Supprimer tous les logs ?</DialogTitle>
-              <DialogDescription>
-                Toutes les requêtes enregistrées seront supprimées définitivement.
-              </DialogDescription>
-              <div className="mt-6 flex justify-end gap-2">
-                <DialogClose asChild>
-                  <Button variant="outline">Annuler</Button>
-                </DialogClose>
-                <DialogClose asChild>
-                  <Button variant="destructive" onClick={() => purge.mutate()}>
-                    Supprimer
-                  </Button>
-                </DialogClose>
-              </div>
-            </DialogContent>
-          </Dialog>
+            }
+            title="Purger les logs ?"
+            acceptLabel="Supprimer"
+            declineLabel="Annuler"
+            onAccept={() => purge.mutate(undefined, { onSuccess: () => setPurgeOpen(false) })}
+            pending={purge.isPending}
+          >
+            Toutes les requêtes enregistrées seront supprimées définitivement.
+          </DangerDialog>
         </div>
       </div>
 
@@ -138,12 +125,11 @@ const QueriesPage = () => {
             setAction(value === "all" ? "" : value);
             setPage(1);
           }}
-          className="w-48"
+          className="w-56"
         />
       </div>
 
-      <Card className="relative">
-        <CardOverlay />
+      <Card>
         <CardHeader className="px-4 md:px-6">
           <CardTitle>Historique</CardTitle>
         </CardHeader>
@@ -182,7 +168,7 @@ const QueriesPage = () => {
                     style={{ transform: `translateY(${row.start}px)` }}
                   >
                     <div className="flex items-center justify-between gap-2 md:contents">
-                      <span className="truncate font-mono md:order-2" title={q.domain}>
+                      <span className="truncate md:order-2" title={q.domain}>
                         {q.domain}
                       </span>
                       <span className="md:order-4">

@@ -5,7 +5,7 @@ import { Activity, Ban, Shield, Users } from "lucide-react";
 import { LoadError, LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QueryFeed } from "@/components/dashboard/QueryFeed";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RollingCount } from "@/components/ui/rolling-count";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { statsOverviewQuery, statsTimelineQuery, topBlockedQuery } from "@/api/stats";
@@ -20,8 +20,8 @@ const DashboardPage = () => {
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-bold">Tableau de bord</h1>
+      <div data-sky-quiet>
+        <h1 className="text-3xl font-bold">Tableau de bord</h1>
         <p className="text-muted-foreground">Vue d'ensemble du filtrage DNS</p>
       </div>
 
@@ -55,8 +55,7 @@ const DashboardPage = () => {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardHeader>
             <CardTitle>
               <h2>Activité DNS (24h)</h2>
@@ -83,15 +82,14 @@ const DashboardPage = () => {
           </CardContent>
         </Card>
 
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardHeader>
             <CardTitle>
               <h2>Top domaines bloqués</h2>
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="min-h-80 divide-y divide-border/30">
+            <div className="min-h-80 divide-y divide-border/60">
               {!topBlocked &&
                 (topBlockedFailed ? (
                   <LoadError />
@@ -108,7 +106,7 @@ const DashboardPage = () => {
                   key={item.domain}
                   className="flex h-8 items-center justify-between gap-4 text-sm"
                 >
-                  <span className="truncate font-mono" title={item.domain}>
+                  <span className="truncate" title={item.domain}>
                     {item.domain}
                   </span>
                   <RollingCount value={item.count} index={i} total={topBlocked.length} />

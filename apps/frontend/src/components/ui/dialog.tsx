@@ -15,7 +15,7 @@ const DialogContent = ({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-background/80 duration-200 ease-out data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:duration-150" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-6 text-popover-foreground shadow-(--shadow-popover) duration-200 ease-out data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:duration-150 motion-safe:data-[state=open]:zoom-in-96 motion-safe:data-[state=closed]:zoom-out-96",
+          "fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-popover p-6 text-foreground shadow-(--shadow-card) duration-200 ease-out data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:duration-150 motion-safe:data-[state=open]:zoom-in-96 motion-safe:data-[state=closed]:zoom-out-96",
           className,
         )}
         {...props}
@@ -28,12 +28,7 @@ const DialogTitle = ({
   className,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Title>) => {
-  return (
-    <DialogPrimitive.Title
-      className={cn("font-heading text-xl leading-none font-bold", className)}
-      {...props}
-    />
-  );
+  return <DialogPrimitive.Title className={cn("text-xl font-bold", className)} {...props} />;
 };
 
 const DialogDescription = ({

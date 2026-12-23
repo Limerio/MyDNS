@@ -2,7 +2,7 @@ import { Suspense, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RollingCount } from "@/components/ui/rolling-count";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -29,8 +29,8 @@ const StatsPage = () => {
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-bold">Statistiques</h1>
+      <div data-sky-quiet>
+        <h1 className="text-3xl font-bold">Statistiques</h1>
         <p className="text-muted-foreground">Analyse du trafic DNS filtré</p>
       </div>
 
@@ -40,8 +40,7 @@ const StatsPage = () => {
           <TabsTrigger value="7d">7 jours</TabsTrigger>
         </TabsList>
         <TabsContent value={period}>
-          <Card className="relative">
-            <CardOverlay />
+          <Card>
             <CardHeader>
               <CardTitle>Timeline</CardTitle>
             </CardHeader>
@@ -59,8 +58,7 @@ const StatsPage = () => {
       </Tabs>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardHeader>
             <CardTitle>Top domaines</CardTitle>
           </CardHeader>
@@ -69,14 +67,13 @@ const StatsPage = () => {
             {topDomains?.map((d, i) => (
               <div key={d.domain} className="flex items-center gap-3 text-sm">
                 <span className="w-6 text-muted-foreground">{i + 1}</span>
-                <span className="flex-1 truncate font-mono">{d.domain}</span>
+                <span className="flex-1 truncate">{d.domain}</span>
                 <RollingCount value={d.count} index={i} total={topDomains.length} />
               </div>
             ))}
           </CardContent>
         </Card>
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardHeader>
             <CardTitle>Top clients</CardTitle>
           </CardHeader>

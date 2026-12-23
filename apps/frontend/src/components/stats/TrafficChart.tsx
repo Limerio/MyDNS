@@ -21,7 +21,6 @@ const defineTraffic = (timeline: TimelinePoint[]) =>
         y: "value",
         z: "series",
         fill: (row) => row.color,
-        fillOpacity: 0.7,
         layout: group(),
         radius: { end: 4 },
         motion: reveal,

@@ -1,5 +1,5 @@
 import NumberFlow from "@number-flow/react";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROLL_TIMING } from "@/lib/motion";
 import { cn } from "@/lib/utils";
@@ -17,16 +17,13 @@ export const StatCard = ({ title, value, failed, detail, icon: Icon }: StatCardP
   const missing = value === undefined;
 
   return (
-    <Card className="relative gap-3">
-      <CardOverlay />
+    <Card className="gap-3">
       <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="font-sans text-sm font-medium text-muted-foreground">
-          {title}
-        </CardTitle>
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <Icon className="size-4 shrink-0 text-bright" aria-hidden />
       </CardHeader>
       <CardContent>
-        <div className="relative font-heading text-3xl font-bold">
+        <div className="relative text-3xl font-bold">
           <NumberFlow
             value={value ?? 0}
             locales="fr-FR"
@@ -36,9 +33,7 @@ export const StatCard = ({ title, value, failed, detail, icon: Icon }: StatCardP
           {missing && (
             <div className="absolute inset-0 flex items-center">
               {failed ? (
-                <span className="font-sans text-sm font-normal text-muted-foreground">
-                  Indisponible
-                </span>
+                <span className="text-sm font-normal text-muted-foreground">Indisponible</span>
               ) : (
                 <Skeleton className="h-6 w-24" />
               )}

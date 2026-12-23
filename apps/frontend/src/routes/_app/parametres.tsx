@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { changePasswordMutation } from "@/api/auth";
 import {
@@ -79,14 +79,13 @@ const SettingsPage = () => {
 
   return (
     <div className="w-full space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-bold">Paramètres</h1>
+      <div data-sky-quiet>
+        <h1 className="text-3xl font-bold">Paramètres</h1>
         <p className="text-muted-foreground">Configuration du serveur DNS</p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardHeader>
             <CardTitle>DNS</CardTitle>
           </CardHeader>
@@ -153,8 +152,7 @@ const SettingsPage = () => {
           </CardContent>
         </Card>
 
-        <Card className="relative">
-          <CardOverlay />
+        <Card>
           <CardHeader>
             <CardTitle>Système</CardTitle>
           </CardHeader>
@@ -185,8 +183,7 @@ const SettingsPage = () => {
         </Card>
       </div>
 
-      <Card className="relative">
-        <CardOverlay />
+      <Card>
         <CardHeader>
           <CardTitle>Sécurité</CardTitle>
         </CardHeader>
@@ -206,7 +203,7 @@ const SettingsPage = () => {
                   <field.PasswordField label="Nouveau mot de passe" autoComplete="new-password" />
                 )}
               </passwordForm.AppField>
-              <passwordForm.SubmitButton disabled={changePassword.isPending}>
+              <passwordForm.SubmitButton variant="outline" disabled={changePassword.isPending}>
                 <ConfirmLabel
                   succeededAt={changePassword.isSuccess ? changePassword.submittedAt : 0}
                   done="Mot de passe mis à jour"

@@ -1,8 +1,5 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource-variable/geist/index.css";
-import "@fontsource/shippori-mincho/latin-400.css";
-import "@fontsource/shippori-mincho/latin-700.css";
 import "./index.css";
 import App from "./App";
 import { router } from "@/router";
@@ -20,6 +17,14 @@ const render = () => {
 
 void router.load().then(render);
 
-window.addEventListener("load", () => void import("./fonts-extended").catch(() => {}), {
-  once: true,
-});
+const EVENT_FONTS = [
+  '28px "Megitsune Burst"',
+  '500 16px "Chakra Petch"',
+  '700 16px "Chakra Petch"',
+];
+
+const loadEventFonts = () => {
+  for (const font of EVENT_FONTS) void document.fonts.load(font).catch(() => {});
+};
+
+window.addEventListener("load", loadEventFonts, { once: true });
