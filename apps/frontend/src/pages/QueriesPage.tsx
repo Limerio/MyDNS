@@ -1,13 +1,16 @@
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Download, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
+import { Pagination } from "@/components/queries/Pagination";
 import { api } from "@/lib/api";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+import { useScrollTop } from "@/lib/useScrollTop";
 
 export function QueriesPage() {
   const [page, setPage] = useState(1);
@@ -16,11 +19,13 @@ export function QueriesPage() {
   const [search, setSearch] = useState("");
   const parentRef = useRef<HTMLDivElement>(null);
 
-  const { data, refetch } = useQuery({
+  const { data, isPlaceholderData, refetch } = useQuery({
     queryKey: ["queries", page, domain, action],
     queryFn: () => api.queries({ page, limit: 50, domain: domain || undefined, action: action || undefined }),
     refetchInterval: 10000,
+    placeholderData: keepPreviousData,
   });
+  useScrollTop(parentRef, `${page} ${domain} ${action}`, isPlaceholderData);
 
   const virtualizer = useVirtualizer({
     count: data?.items.length ?? 0,
@@ -49,7 +54,7 @@ export function QueriesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-heading text-3xl font-bold">Requêtes DNS</h1>
-          <p className="text-muted-foreground">{data?.total ?? 0} requêtes enregistrées</p>
+          {data ? <p className="text-muted-foreground">{data.total} requêtes enregistrées</p> : <SkeletonRows count={1} className="h-6 w-56" />}
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => void handleExport()}>
@@ -62,8 +67,8 @@ export function QueriesPage() {
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <div className="flex gap-2">
-          <Input placeholder="Filtrer par domaine…" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSearch()} className="w-64" />
+        <div className="flex min-w-0 gap-2">
+          <Input placeholder="Filtrer par domaine…" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === "Enter" && handleSearch()} className="w-64 min-w-0" />
           <Button variant="outline" onClick={handleSearch}><Search className="size-4" /></Button>
         </div>
         <select value={action} onChange={(e) => { setAction(e.target.value); setPage(1); }} className="h-9 rounded-md border border-input bg-background/60 px-3 text-sm">
@@ -85,7 +90,8 @@ export function QueriesPage() {
             <span>Action</span>
             <span>Temps</span>
           </div>
-          <div ref={parentRef} className="max-h-[520px] overflow-auto">
+          <div ref={parentRef} className={cn("h-[520px] overflow-auto", isPlaceholderData && "opacity-60")}>
+            {!data && <SkeletonRows count={13} className="h-10 border-b border-border/30" />}
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
               {virtualizer.getVirtualItems().map((row) => {
                 const q = data!.items[row.index]!;
@@ -105,11 +111,7 @@ export function QueriesPage() {
               })}
             </div>
           </div>
-          <div className="mt-4 flex items-center justify-between">
-            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>Précédent</Button>
-            <span className="text-sm text-muted-foreground">Page {page} / {data?.totalPages ?? 1}</span>
-            <Button variant="outline" size="sm" disabled={page >= (data?.totalPages ?? 1)} onClick={() => setPage((p) => p + 1)}>Suivant</Button>
-          </div>
+          <Pagination page={page} totalPages={data?.totalPages} onChange={setPage} />
         </CardContent>
       </Card>
     </div>

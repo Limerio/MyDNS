@@ -1,8 +1,13 @@
 import { create } from "zustand";
 import type { LiveQueryEvent } from "@mydns/shared";
 
+/** `id` stays with the query as newer ones arrive, so the feed keeps its scroll position. */
+type LiveQuery = LiveQueryEvent["data"] & { id: number };
+
+let nextId = 0;
+
 interface LiveStore {
-  queries: LiveQueryEvent["data"][];
+  queries: LiveQuery[];
   connected: boolean;
   push: (query: LiveQueryEvent["data"]) => void;
   setConnected: (connected: boolean) => void;
@@ -14,7 +19,7 @@ export const useLiveStore = create<LiveStore>((set) => ({
   connected: false,
   push: (query) =>
     set((state) => ({
-      queries: [query, ...state.queries].slice(0, 500),
+      queries: [{ ...query, id: nextId++ }, ...state.queries].slice(0, 500),
     })),
   setConnected: (connected) => set({ connected }),
   clear: () => set({ queries: [] }),

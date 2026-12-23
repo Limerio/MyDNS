@@ -7,12 +7,17 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 
 function detectPatternType(pattern: string, selected: "exact" | "wildcard" | "regex"): "exact" | "wildcard" | "regex" {
   if (selected !== "exact") return selected;
   if (pattern.startsWith("*.") || pattern.startsWith("/")) return pattern.startsWith("/") ? "regex" : "wildcard";
   return "exact";
+}
+
+function Count({ rules }: { rules: unknown[] | undefined }) {
+  return <span className="ml-1 inline-block min-w-9 text-left">({rules?.length ?? "–"})</span>;
 }
 
 export function RulesPage() {
@@ -49,7 +54,8 @@ export function RulesPage() {
 
   const RuleList = ({ rules, emptyLabel }: { rules: typeof allowRules; emptyLabel: string }) => (
     <div className="space-y-2">
-      {!rules?.length && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
+      {!rules && <SkeletonRows count={3} className="h-[53px] border-b border-border/30" />}
+      {rules?.length === 0 && <p className="text-muted-foreground text-sm">{emptyLabel}</p>}
       {rules?.map((r) => (
         <div key={r._id} className="flex items-center justify-between border-b border-border/30 py-2">
           <div>
@@ -109,8 +115,8 @@ export function RulesPage() {
 
       <Tabs defaultValue="deny">
         <TabsList>
-          <TabsTrigger value="deny">Blacklist ({denyRules?.length ?? 0})</TabsTrigger>
-          <TabsTrigger value="allow">Whitelist ({allowRules?.length ?? 0})</TabsTrigger>
+          <TabsTrigger value="deny">Blacklist <Count rules={denyRules} /></TabsTrigger>
+          <TabsTrigger value="allow">Whitelist <Count rules={allowRules} /></TabsTrigger>
         </TabsList>
         <TabsContent value="deny">
           <Card className="relative"><CardOverlay /><CardContent className="pt-6"><RuleList rules={denyRules} emptyLabel="Aucune règle de blocage" /></CardContent></Card>

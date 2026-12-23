@@ -5,6 +5,7 @@ import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QueryFeed } from "@/components/dashboard/QueryFeed";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import { ActivityChart } from "@/pages/lazy";
@@ -55,12 +56,14 @@ export function DashboardPage() {
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
+            {!topBlocked && <SkeletonRows count={10} className="h-[37px]" />}
+            {topBlocked?.length === 0 && <p className="text-muted-foreground">Aucune donnée</p>}
             {topBlocked?.map((item) => (
               <div key={item.domain} className="flex items-center justify-between border-b border-border/30 py-2 text-sm">
                 <span className="truncate font-mono">{item.domain}</span>
                 <span className="text-muted-foreground">{formatNumber(item.count)}</span>
               </div>
-            )) ?? <p className="text-muted-foreground">Aucune donnée</p>}
+            ))}
           </div>
         </CardContent>
       </Card>

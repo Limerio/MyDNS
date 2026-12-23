@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/compone
 import { Separator } from "@/components/ui/separator";
 import { api } from "@/lib/api";
 import { formatBytes, formatUptime } from "@/lib/utils";
+
+function SystemRow({ label, children }: { label: string; children: ReactNode }) {
+  return <div className="flex justify-between gap-4"><span className="text-muted-foreground">{label}</span><span className="flex-1 text-right">{children}</span></div>;
+}
 
 export function SettingsPage() {
   const qc = useQueryClient();
@@ -46,8 +50,6 @@ export function SettingsPage() {
     });
   };
 
-  if (!settings) return null;
-
   return (
     <div className="w-full space-y-6">
       <div>
@@ -62,12 +64,13 @@ export function SettingsPage() {
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label>Serveurs upstream (séparés par virgule)</Label>
-              <Input value={upstreams} onChange={(e) => setUpstreams(e.target.value)} />
+              <Input disabled={!settings} value={upstreams} onChange={(e) => setUpstreams(e.target.value)} />
             </div>
             <div className="space-y-2">
               <Label>Réponse de blocage</Label>
               <select
-                value={settings.blockResponse}
+                disabled={!settings}
+                value={settings?.blockResponse}
                 onChange={(e) => updateSettings.mutate({ blockResponse: e.target.value })}
                 className="h-9 w-full rounded-md border border-input bg-background/60 px-3 text-sm"
               >
@@ -77,17 +80,17 @@ export function SettingsPage() {
             </div>
             <div className="flex items-center justify-between">
               <Label>Logger uniquement les bloquées</Label>
-              <Switch checked={settings.logBlockedOnly} onCheckedChange={(v) => updateSettings.mutate({ logBlockedOnly: v })} />
+              <Switch disabled={!settings} checked={settings?.logBlockedOnly ?? false} onCheckedChange={(v) => updateSettings.mutate({ logBlockedOnly: v })} />
             </div>
             <div className="space-y-2">
               <Label>Rétention des logs (jours)</Label>
-              <Input type="number" value={settings.logRetentionDays} onChange={(e) => updateSettings.mutate({ logRetentionDays: Number(e.target.value) })} />
+              <Input type="number" disabled={!settings} value={settings?.logRetentionDays ?? ""} onChange={(e) => updateSettings.mutate({ logRetentionDays: Number(e.target.value) })} />
             </div>
             <div className="space-y-2">
               <Label>Rate limit (req/s par IP)</Label>
-              <Input type="number" value={settings.rateLimitPerIp} onChange={(e) => updateSettings.mutate({ rateLimitPerIp: Number(e.target.value) })} />
+              <Input type="number" disabled={!settings} value={settings?.rateLimitPerIp ?? ""} onChange={(e) => updateSettings.mutate({ rateLimitPerIp: Number(e.target.value) })} />
             </div>
-            <Button onClick={handleSave}>Sauvegarder</Button>
+            <Button onClick={handleSave} disabled={!settings}>Sauvegarder</Button>
           </CardContent>
         </Card>
 
@@ -95,11 +98,11 @@ export function SettingsPage() {
           <CardOverlay />
           <CardHeader><CardTitle>Système</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <div className="flex justify-between"><span className="text-muted-foreground">Version</span><span>{system?.version ?? "—"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Uptime</span><span>{system ? formatUptime(system.uptime) : "—"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Mémoire RSS</span><span>{system ? formatBytes(system.memoryUsage.rss) : "—"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Cache DNS</span><span>{system ? `${system.cache.size} / ${system.cache.maxEntries}` : "—"}</span></div>
-            <div className="flex justify-between"><span className="text-muted-foreground">Requêtes totales</span><span>{system?.dns.queriesTotal ?? "—"}</span></div>
+            <SystemRow label="Version">{system?.version ?? "—"}</SystemRow>
+            <SystemRow label="Uptime">{system ? formatUptime(system.uptime) : "—"}</SystemRow>
+            <SystemRow label="Mémoire RSS">{system ? formatBytes(system.memoryUsage.rss) : "—"}</SystemRow>
+            <SystemRow label="Cache DNS">{system ? `${system.cache.size} / ${system.cache.maxEntries}` : "—"}</SystemRow>
+            <SystemRow label="Requêtes totales">{system?.dns.queriesTotal ?? "—"}</SystemRow>
             <Separator />
             <Button variant="outline" onClick={() => flushCache.mutate()} disabled={flushCache.isPending}>
               <RefreshCw className="size-4" /> Vider le cache DNS

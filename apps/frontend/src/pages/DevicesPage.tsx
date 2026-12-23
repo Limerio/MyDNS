@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatDate, formatNumber } from "@/lib/utils";
 import { prefetchOnIntent } from "@/pages/lazy";
@@ -29,28 +30,32 @@ export function DevicesPage() {
     <div className="w-full space-y-6">
       <div>
         <h1 className="font-heading text-3xl font-bold">Appareils</h1>
-        <p className="text-muted-foreground">{devices?.length ?? 0} appareils détectés sur le réseau</p>
+        {devices ? <p className="text-muted-foreground">{devices.length} appareils détectés sur le réseau</p> : <SkeletonRows count={1} className="h-6" />}
       </div>
 
       <Card className="relative">
         <CardOverlay />
         <CardHeader><CardTitle>Clients DNS</CardTitle></CardHeader>
         <CardContent className="overflow-x-auto">
-          <table className="w-full text-sm">
+          {/* Fixed columns: neither the data nor the edit field changes their width. */}
+          <table className="w-full min-w-[840px] table-fixed text-sm">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="pb-2 pr-4">IP</th>
+                <th className="pb-2 w-36 pr-4">IP</th>
                 <th className="pb-2 pr-4">Alias</th>
-                <th className="pb-2 pr-4">Requêtes</th>
-                <th className="pb-2 pr-4">Bloquées</th>
-                <th className="pb-2 pr-4">Dernière activité</th>
-                <th className="pb-2">Actions</th>
+                <th className="pb-2 w-28 pr-4">Requêtes</th>
+                <th className="pb-2 w-28 pr-4">Bloquées</th>
+                <th className="pb-2 w-44 pr-4">Dernière activité</th>
+                <th className="w-32 pb-2">Actions</th>
               </tr>
             </thead>
             <tbody>
+              {!devices && Array.from({ length: 5 }, (_, i) => (
+                <tr key={i} className="h-[53px] border-b border-border/30"><td colSpan={6}><Skeleton className="h-3 w-2/5" /></td></tr>
+              ))}
               {devices?.map((d) => (
                 <tr key={d._id} className="border-b border-border/30">
-                  <td className="py-2 pr-4 font-mono">{d.ip}</td>
+                  <td className="py-2 pr-4 font-mono break-all">{d.ip}</td>
                   <td className="py-2 pr-4">
                     {editingId === d._id ? (
                       <Input value={alias} onChange={(e) => setAlias(e.target.value)} className="h-8 w-40" />

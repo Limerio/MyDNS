@@ -215,6 +215,19 @@ test("a page whose code cannot be fetched leaves the navigation usable", async (
   await expect(page.getByRole("heading", { level: 1, name: "Règles" })).toBeVisible();
 });
 
+test("on a phone the content fits the screen and the menu opens from the header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  for (const link of ["Requêtes DNS", "Statistiques", "Listes de blocage", "Règles", "Appareils", "Paramètres", "Tableau de bord"]) {
+    await page.getByRole("button", { name: "Ouvrir le menu" }).click();
+    await page.getByRole("dialog").getByRole("link", { name: link }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: link })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), link).toBe(390);
+  }
+  expect(problems).toEqual([]);
+});
+
 test("the query log can be purged", async ({ page }) => {
   await login(page);
   await open(page, "Requêtes DNS");

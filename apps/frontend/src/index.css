@@ -3,9 +3,38 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* System fonts stretched to the metrics of the web fonts, so a late swap keeps every line in place.
+   Each value is the web font's own metric divided by size-adjust. */
+@font-face {
+  font-family: "Geist Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 104.1%;
+  ascent-override: 96.54%;
+  descent-override: 28.34%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Shippori Mincho Fallback";
+  font-weight: 400;
+  src: local("Times New Roman"), local("Liberation Serif"), local("Noto Serif");
+  size-adjust: 117.65%;
+  ascent-override: 98.6%;
+  descent-override: 24.48%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Shippori Mincho Fallback";
+  font-weight: 700;
+  src: local("Times New Roman Bold"), local("Liberation Serif Bold"), local("Noto Serif Bold");
+  size-adjust: 115.94%;
+  ascent-override: 100.06%;
+  descent-override: 24.84%;
+  line-gap-override: 0%;
+}
+
 @theme {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-jp: "Shippori Mincho", ui-serif, Georgia, serif;
+  --font-sans: "Geist Variable", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
+  --font-jp: "Shippori Mincho", "Shippori Mincho Fallback", ui-serif, Georgia, serif;
   --font-heading: var(--font-jp);
 
   --color-background: var(--background);
@@ -129,7 +158,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground font-sans tabular-nums antialiased;
   }
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);

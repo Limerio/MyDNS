@@ -53,8 +53,8 @@ export function LoginPage() {
             <div className="space-y-2">
               <Label htmlFor="password">Mot de passe</Label>
               <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+              <p role="alert" className="min-h-5 text-sm text-destructive">{error}</p>
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
             <Button type="submit" className="w-full" disabled={loading} {...prefetchOnIntent("/")}>
               {loading ? "Connexion…" : "Se connecter"}
             </Button>

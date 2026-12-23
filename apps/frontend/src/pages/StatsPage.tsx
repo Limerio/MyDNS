@@ -3,9 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { Card, CardContent, CardHeader, CardTitle, CardOverlay } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SkeletonRows } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatNumber } from "@/lib/utils";
 import { TrafficChart } from "@/pages/lazy";
+
+const TOP_LIMIT = 15;
+/** Room for TOP_LIMIT rows (20px each, 8px apart), whatever the number of results. */
+const TOP_LIST = "min-h-[calc(412px+1.5rem)] space-y-2";
 
 export function StatsPage() {
   const [period, setPeriod] = useState<"24h" | "7d">("24h");
@@ -15,8 +20,8 @@ export function StatsPage() {
     queryFn: () => api.statsTimeline(period),
     refetchInterval: 60000,
   });
-  const { data: topDomains } = useQuery({ queryKey: ["top-domains"], queryFn: () => api.topDomains(15) });
-  const { data: topClients } = useQuery({ queryKey: ["top-clients"], queryFn: () => api.topClients(15) });
+  const { data: topDomains } = useQuery({ queryKey: ["top-domains"], queryFn: () => api.topDomains(TOP_LIMIT) });
+  const { data: topClients } = useQuery({ queryKey: ["top-clients"], queryFn: () => api.topClients(TOP_LIMIT) });
 
   return (
     <div className="w-full space-y-6">
@@ -51,7 +56,8 @@ export function StatsPage() {
         <Card className="relative">
           <CardOverlay />
           <CardHeader><CardTitle>Top domaines</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className={TOP_LIST}>
+            {!topDomains && <SkeletonRows count={TOP_LIMIT} className="h-5" />}
             {topDomains?.map((d, i) => (
               <div key={d.domain} className="flex items-center gap-3 text-sm">
                 <span className="w-6 text-muted-foreground">{i + 1}</span>
@@ -64,7 +70,8 @@ export function StatsPage() {
         <Card className="relative">
           <CardOverlay />
           <CardHeader><CardTitle>Top clients</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
+          <CardContent className={TOP_LIST}>
+            {!topClients && <SkeletonRows count={TOP_LIMIT} className="h-5" />}
             {topClients?.map((c, i) => (
               <div key={c.ip} className="flex items-center gap-3 text-sm">
                 <span className="w-6 text-muted-foreground">{i + 1}</span>

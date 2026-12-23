@@ -1,5 +1,7 @@
 import { Moon, Sun, Sparkles } from "lucide-react";
+import { MobileNav } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/button";
+import { SwapText } from "@/components/ui/swap-text";
 import { useTheme } from "@/components/ThemeProvider";
 import { useLiveStore } from "@/stores/live";
 import { cn } from "@/lib/utils";
@@ -59,6 +61,7 @@ export function Header() {
     <header className="sticky top-0 z-50 w-full border-b border-border/60 bg-background/70 backdrop-blur-md shadow-(--shadow-nav)">
       <div className="flex h-14 w-full items-center justify-between px-4 lg:px-12 xl:px-16">
         <div className="flex items-center gap-2">
+          <MobileNav />
           <Sparkles className="size-5 text-primary" />
           <span className="font-heading text-lg font-bold">MyDNS</span>
         </div>
@@ -67,7 +70,7 @@ export function Header() {
             <span
               className={cn("size-2 rounded-full", connected ? "bg-green-500 shadow-[0_0_8px_oklch(0.7_0.2_145/0.6)]" : "bg-muted-foreground")}
             />
-            {connected ? "Temps réel actif" : "Hors ligne"}
+            <SwapText value={connected ? "Temps réel actif" : "Hors ligne"} options={["Temps réel actif", "Hors ligne"]} />
           </div>
           <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème">
             {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}

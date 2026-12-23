@@ -13,12 +13,12 @@ export function QueryFeed() {
         <CardTitle>Flux en direct</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="max-h-80 space-y-2 overflow-y-auto font-mono text-xs">
+        <div className="h-80 space-y-2 overflow-y-auto font-mono text-xs">
           {queries.length === 0 && (
             <p className="text-muted-foreground">En attente de requêtes DNS…</p>
           )}
-          {queries.map((q, i) => (
-            <div key={`${q.timestamp}-${i}`} className="flex items-center gap-2 border-b border-border/30 py-1.5">
+          {queries.map((q) => (
+            <div key={q.id} className="flex items-center gap-2 border-b border-border/30 py-1.5">
               <span className="shrink-0 text-muted-foreground">{formatDate(q.timestamp)}</span>
               <ActionBadge action={q.action} />
               <span className="truncate text-foreground">{q.domain}</span>

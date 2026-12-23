@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
+import * as Dialog from "@radix-ui/react-dialog";
 import {
   LayoutDashboard,
   List,
@@ -8,8 +10,11 @@ import {
   Monitor,
   Settings,
   Flame,
+  Menu,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { prefetchOnIntent, type PagePath } from "@/pages/lazy";
 
@@ -23,36 +28,76 @@ const links: { to: PagePath; label: string; icon: LucideIcon }[] = [
   { to: "/parametres", label: "Paramètres", icon: Settings },
 ];
 
+function NavTitle() {
+  return (
+    <span className="mb-4 flex shrink-0 items-center gap-2 px-3 py-2">
+      <Flame className="size-5 text-primary" />
+      <span className="font-heading text-sm font-bold text-sidebar-foreground">Navigation</span>
+    </span>
+  );
+}
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav className="flex flex-1 flex-col gap-1">
+      {links.map(({ to, label, icon: Icon }) => (
+        <NavLink
+          key={to}
+          to={to}
+          end={to === "/"}
+          {...prefetchOnIntent(to)}
+          onClick={onNavigate}
+          className={({ isActive }) =>
+            cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
+              isActive
+                ? "bg-sidebar-accent text-sidebar-primary font-medium shadow-[0_0_16px_oklch(0.58_0.2_27/0.15)]"
+                : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+            )
+          }
+        >
+          <Icon className="size-4" />
+          {label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 export function Sidebar() {
   return (
-    <aside className="sticky top-14 flex h-[calc(100vh-3.5rem)] w-full shrink-0 self-stretch border-r border-sidebar-border bg-sidebar/80 backdrop-blur-md lg:w-64">
-      <div className="flex h-full w-full flex-col gap-1 p-4">
-        <div className="mb-4 flex shrink-0 items-center gap-2 px-3 py-2">
-          <Flame className="size-5 text-primary" />
-          <span className="font-heading text-sm font-bold text-sidebar-foreground">Navigation</span>
-        </div>
-        <nav className="flex flex-1 flex-col gap-1">
-          {links.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === "/"}
-              {...prefetchOnIntent(to)}
-              className={({ isActive }) =>
-                cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors",
-                  isActive
-                    ? "bg-sidebar-accent text-sidebar-primary font-medium shadow-[0_0_16px_oklch(0.58_0.2_27/0.15)]"
-                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
-                )
-              }
-            >
-              <Icon className="size-4" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-      </div>
+    <aside className="sticky top-14 hidden h-[calc(100vh-3.5rem)] w-64 shrink-0 flex-col gap-1 self-stretch border-r border-sidebar-border bg-sidebar/80 p-4 backdrop-blur-md lg:flex">
+      <NavTitle />
+      <NavLinks />
     </aside>
+  );
+}
+
+/** The same links in a drawer, for screens too narrow for the sidebar. */
+export function MobileNav() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger asChild>
+        <Button variant="ghost" size="icon" className="-ml-2 lg:hidden" aria-label="Ouvrir le menu">
+          <Menu className="size-5" />
+        </Button>
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 lg:hidden" />
+        <Dialog.Content
+          aria-describedby={undefined}
+          className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col gap-1 overflow-y-auto border-r border-sidebar-border bg-sidebar p-4 duration-200 data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none lg:hidden"
+        >
+          <Dialog.Title><NavTitle /></Dialog.Title>
+          <NavLinks onNavigate={() => setOpen(false)} />
+          <Dialog.Close asChild>
+            <Button variant="ghost" size="icon" className="absolute top-3 right-3" aria-label="Fermer le menu">
+              <X className="size-4" />
+            </Button>
+          </Dialog.Close>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }
