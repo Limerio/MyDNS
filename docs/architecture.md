@@ -208,4 +208,5 @@ pnpm manages both ecosystems, so contributors do not need `rustup`.
 - `rust-toolchain.toml` pins the Rust version. `pnpm install` downloads it and links it into `.pnpm/rust`.
 - `cargo.enabled` in `pnpm-workspace.yaml` makes `pnpm install` fetch the crates in `Cargo.lock`. pnpm marks this feature as experimental. A plain `cargo build` still works without it.
 - `pnpm run` and `pnpm exec` use the pinned toolchain. Calling `cargo` directly uses whatever is on your `PATH`.
-- To add a crate, run `pnpm add crate:<name>` in `apps/backend-rs`. After editing `Cargo.toml` by hand, run `pnpm exec cargo check` to update `Cargo.lock`: `pnpm install` keeps the existing one, and the `rust:*` scripts refuse an outdated one.
+- To add a crate, run `pnpm add crate:<name>` in `apps/backend-rs`, with `--save-dev` if only the tests need it. Then run `pnpm exec cargo check` to put `Cargo.lock` back in cargo's order.
+- After editing `Cargo.toml` by hand, `pnpm exec cargo check` updates `Cargo.lock`, but only if pnpm has already downloaded every crate the change needs. If it fails with `no matching package named ...`, for example after enabling a feature, run `pnpm add crate:<name>@<version>` for the crate you edited: it downloads what is missing and keeps your features. `pnpm install` does not pick up the edit, and the `rust:*` scripts refuse an outdated `Cargo.lock`.
