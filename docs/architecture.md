@@ -216,6 +216,8 @@ pnpm manages both ecosystems, so contributors do not need `rustup`.
 - `pnpm lint` runs Oxlint with type-aware rules and type checking, both backed by `tsrs`. Nothing else checks types: `packages/shared` is emitted with `tsrs --noCheck`. The script builds `packages/shared` first, because the frontend reads its types from `dist`.
 - Oxlint has no built-in rule to ban comments, `switch` or non-arrow functions. `tools/oxlint/plugin.mjs` provides them. Class methods are allowed.
 - `packages/shared` must not import Node modules.
+- Warnings fail the lint. The `no-unsafe-*` rules are off in `.mjs` files, which have no types.
+- `.github/workflows/ci.yml` runs lint, format, unit, Rust and e2e checks on pull requests and `main`.
 - `react/incompatible-library` is off for `QueriesPage.tsx`. The query log must stay virtualized, and React Compiler cannot memoize a component that uses TanStack Virtual. The page opts out with `"use no memo"`.
 - `pnpm format` runs oxfmt.
 
