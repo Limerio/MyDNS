@@ -49,7 +49,7 @@ The memory figure should carry over to a Pi. The others depend on its processor 
 
 ## Found by the benchmark
 
-- `mimalloc` used 47 MB idle and 103 MB under load. The allocator of musl uses about 16 and 23 MB at the same speed, so the default one stays.
+- The allocator of musl takes one global lock. `mimalloc` replaces it since 2026-12-24: with a load generator fast enough to saturate four cores, they answer about 1.4 times as many cached and blocked queries. `pnpm bench` shows less, because its generator is the limit. It peaked at 94 MB with its default settings, over the budget, so `deploy/` sets `MIMALLOC_PURGE_DELAY=0` and `MIMALLOC_ARENA_EAGER_COMMIT=0`: 22 MB idle and 36 MB at most, against 17 and 27 MB with musl. The table above predates the change.
 - Two forwarded queries could share an ID in a rare race, and one was refused. Fixed, with a test.
 - `temp_store = MEMORY`, which RDNS-2 asked for, let the hourly rollup hold every distinct domain in memory: 757 MB after 9.5 million logged queries. SQLite now uses a temporary file in `DATA_DIR`.
 

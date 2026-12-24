@@ -7,6 +7,8 @@ After=network-online.target
 ExecStart=/usr/local/bin/mydns
 EnvironmentFile=/etc/mydns.env
 Environment=DATA_DIR=/var/lib/mydns FRONTEND_DIR=/usr/local/share/mydns/www
+# Return freed memory right away. mimalloc peaks at 94 MB without these, 36 MB with.
+Environment=MIMALLOC_PURGE_DELAY=0 MIMALLOC_ARENA_EAGER_COMMIT=0
 Restart=always
 RestartSec=2
 

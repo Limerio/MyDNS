@@ -57,6 +57,8 @@ COPY --from=backend /out/mydns /mydns
 COPY --from=frontend /app/apps/frontend/dist /www
 
 ENV DATA_DIR=/data FRONTEND_DIR=/www
+# Return freed memory right away. mimalloc peaks at 94 MB without these, 36 MB with.
+ENV MIMALLOC_PURGE_DELAY=0 MIMALLOC_ARENA_EAGER_COMMIT=0
 VOLUME /data
 EXPOSE 53/udp 53/tcp 3000/tcp
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s CMD ["/mydns", "healthcheck"]

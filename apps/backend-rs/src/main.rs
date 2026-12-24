@@ -15,6 +15,12 @@ use tokio::signal;
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
 
+/// `deploy/` sets the `MIMALLOC_*` variables that keep it within ADR 2's memory
+/// target. They are read before `main` runs, so they cannot be set here.
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(4);
 
 fn main() -> ExitCode {
