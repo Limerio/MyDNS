@@ -144,7 +144,11 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    period?: "24h" | "7d";
+                    period?: "24h" | "7d" | "30d" | "90d";
+                    /** @description Replaces the start given by `period`. */
+                    from?: string;
+                    /** @description Not included. Without it, the period goes on until now. */
+                    to?: string;
                 };
                 header?: never;
                 path?: never;
@@ -188,6 +192,11 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    period?: "24h" | "7d" | "30d" | "90d";
+                    /** @description Replaces the start given by `period`. */
+                    from?: string;
+                    /** @description Not included. Without it, the period goes on until now. */
+                    to?: string;
                     limit?: number;
                 };
                 header?: never;
@@ -232,6 +241,11 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    period?: "24h" | "7d" | "30d" | "90d";
+                    /** @description Replaces the start given by `period`. */
+                    from?: string;
+                    /** @description Not included. Without it, the period goes on until now. */
+                    to?: string;
                     limit?: number;
                 };
                 header?: never;
@@ -276,6 +290,11 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    period?: "24h" | "7d" | "30d" | "90d";
+                    /** @description Replaces the start given by `period`. */
+                    from?: string;
+                    /** @description Not included. Without it, the period goes on until now. */
+                    to?: string;
                     limit?: number;
                 };
                 header?: never;
@@ -325,6 +344,8 @@ export interface paths {
                     clientIp?: string;
                     from?: string;
                     to?: string;
+                    sort?: "timestamp" | "domain" | "responseTimeMs";
+                    direction?: "asc" | "desc";
                     page?: number;
                     limit?: number;
                 };

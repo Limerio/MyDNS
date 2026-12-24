@@ -14,9 +14,9 @@ use crate::{
     config::DatabaseConfig,
     model::{
         BlocklistSource, BlocklistSourcePatch, ClientCount, Device, DeviceActivity, DevicePatch,
-        DomainCount, HourlyStats, LogFilter, LogPage, LogTotals, NewBlocklistSource, NewQueryLog,
-        NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings, SettingsPatch,
-        StatsHourly, TimelinePoint, Timestamp, User,
+        DomainCount, HourlyStats, LogFilter, LogOrder, LogPage, LogTotals, NewBlocklistSource,
+        NewQueryLog, NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings,
+        SettingsPatch, StatsHourly, TimelinePoint, Timestamp, User,
     },
     password::{self, PasswordError},
 };
@@ -55,7 +55,13 @@ pub trait Storage: Send + Sync {
     async fn delete_rule(&self, id: &str) -> Result<bool>;
 
     async fn insert_query_logs(&self, logs: &[NewQueryLog]) -> Result<()>;
-    async fn query_logs(&self, filter: &LogFilter, page: i64, limit: i64) -> Result<LogPage>;
+    async fn query_logs(
+        &self,
+        filter: &LogFilter,
+        order: LogOrder,
+        page: i64,
+        limit: i64,
+    ) -> Result<LogPage>;
     async fn export_query_logs(&self, filter: &LogFilter, limit: i64) -> Result<Vec<QueryLog>>;
     async fn delete_query_logs(&self) -> Result<u64>;
     async fn prune_query_logs(&self, retention_days: i64) -> Result<u64>;
@@ -67,7 +73,7 @@ pub trait Storage: Send + Sync {
     async fn update_device(&self, id: &str, patch: DevicePatch) -> Result<Option<Device>>;
 
     async fn log_totals(&self, period: Range<Timestamp>) -> Result<LogTotals>;
-    async fn timeline(&self, since: Timestamp) -> Result<Vec<TimelinePoint>>;
+    async fn timeline(&self, period: Range<Timestamp>) -> Result<Vec<TimelinePoint>>;
     async fn top_domains(
         &self,
         period: Range<Timestamp>,

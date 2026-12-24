@@ -49,7 +49,9 @@ text_enum!(RuleType { Allow => "allow", Deny => "deny" });
 text_enum!(PatternType { Exact => "exact", Wildcard => "wildcard", Regex => "regex" });
 text_enum!(BlocklistFormat { Hosts => "hosts", Domains => "domains", Adblock => "adblock" });
 text_enum!(SyncSchedule { Daily => "daily", Weekly => "weekly", Manual => "manual" });
-text_enum!(StatsPeriod { Day => "24h", Week => "7d" });
+text_enum!(StatsPeriod { Day => "24h", Week => "7d", Month => "30d", Quarter => "90d" });
+text_enum!(LogSort { Timestamp => "timestamp", Domain => "domain", ResponseTime => "responseTimeMs" });
+text_enum!(SortDirection { Asc => "asc", Desc => "desc" });
 text_enum!(SyncStatus { Ok => "ok", Error => "error", Pending => "pending" });
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -316,6 +318,20 @@ pub struct LogFilter {
     pub client_ip: Option<String>,
     pub from: Option<Timestamp>,
     pub to: Option<Timestamp>,
+}
+
+/// Logs with the same value are ordered from the newest to the oldest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LogOrder {
+    pub sort: LogSort,
+    pub direction: SortDirection,
+}
+
+impl LogOrder {
+    pub const NEWEST_FIRST: Self = Self {
+        sort: LogSort::Timestamp,
+        direction: SortDirection::Desc,
+    };
 }
 
 #[derive(Clone, Debug)]

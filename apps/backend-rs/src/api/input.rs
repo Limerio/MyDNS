@@ -25,9 +25,9 @@ use super::{
     validate::{FieldErrors, Fields, boolean, integer, one_of, text, texts, url},
 };
 use crate::model::{
-    BlockResponse, BlocklistFormat, BlocklistSourcePatch, DevicePatch, NewBlocklistSource, NewRule,
-    PatternType, QueryAction, RulePatch, RuleType, SettingsPatch, StatsPeriod, SyncSchedule,
-    Timestamp,
+    BlockResponse, BlocklistFormat, BlocklistSourcePatch, DevicePatch, LogSort, NewBlocklistSource,
+    NewRule, PatternType, QueryAction, RulePatch, RuleType, SettingsPatch, SortDirection,
+    StatsPeriod, SyncSchedule, Timestamp,
 };
 
 const ANY: i64 = i64::MAX;
@@ -297,9 +297,13 @@ pub struct ById {
 }
 
 #[derive(Deserialize, JsonSchema)]
-pub struct TimelineParams {
+pub struct PeriodParams {
     #[schemars(with = "Option<StatsPeriod>")]
     pub period: Option<String>,
+    /// Replaces the start given by `period`.
+    pub from: Option<Timestamp>,
+    /// Not included. Without it, the period goes on until now.
+    pub to: Option<Timestamp>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -319,6 +323,12 @@ pub struct RuleParams {
 pub struct PageParams {
     pub page: Option<i64>,
     pub limit: Option<i64>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+pub struct SortParams {
+    pub sort: Option<LogSort>,
+    pub direction: Option<SortDirection>,
 }
 
 #[derive(Deserialize, JsonSchema)]

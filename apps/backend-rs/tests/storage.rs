@@ -6,9 +6,9 @@ use mydns::{
     db::{self, Storage},
     model::{
         BlockResponse, BlocklistFormat, BlocklistSourcePatch, ClientCount, DeviceActivity,
-        DevicePatch, DomainCount, HourlyStats, LogFilter, LogTotals, NewBlocklistSource,
-        NewQueryLog, NewRule, PatternType, QueryAction, RulePatch, RuleType, SettingsPatch,
-        SyncSchedule, SyncStatus, TimelinePoint, Timestamp,
+        DevicePatch, DomainCount, HourlyStats, LogFilter, LogOrder, LogSort, LogTotals,
+        NewBlocklistSource, NewQueryLog, NewRule, PatternType, QueryAction, QueryLog, RulePatch,
+        RuleType, SettingsPatch, SortDirection, SyncSchedule, SyncStatus, TimelinePoint, Timestamp,
     },
     password,
 };
@@ -293,7 +293,7 @@ async fn logs_are_paginated_and_filtered(db: Database) {
 
     let first = db
         .storage
-        .query_logs(&LogFilter::default(), 1, 2)
+        .query_logs(&LogFilter::default(), LogOrder::NEWEST_FIRST, 1, 2)
         .await
         .unwrap();
     assert_eq!(first.total, 5);
@@ -301,7 +301,7 @@ async fn logs_are_paginated_and_filtered(db: Database) {
     assert_eq!(domains, ["other.test", "Mail.Example.org"]);
     let last = db
         .storage
-        .query_logs(&LogFilter::default(), 3, 2)
+        .query_logs(&LogFilter::default(), LogOrder::NEWEST_FIRST, 3, 2)
         .await
         .unwrap();
     assert_eq!(last.items.len(), 1);
@@ -313,7 +313,11 @@ async fn logs_are_paginated_and_filtered(db: Database) {
     assert_eq!(oldest.device_id, None);
 
     let count = async |filter: LogFilter| {
-        let page = db.storage.query_logs(&filter, 1, 50).await.unwrap();
+        let page = db
+            .storage
+            .query_logs(&filter, LogOrder::NEWEST_FIRST, 1, 50)
+            .await
+            .unwrap();
         assert_eq!(page.items.len() as i64, page.total);
         page.total
     };
@@ -345,6 +349,37 @@ async fn logs_are_paginated_and_filtered(db: Database) {
     assert_eq!(exported.len(), 3);
     assert_eq!(db.storage.delete_query_logs().await.unwrap(), 5);
     assert_eq!(count(LogFilter::default()).await, 0);
+}
+
+async fn logs_are_sorted(db: Database) {
+    let slow = |response_time_ms, log| NewQueryLog {
+        response_time_ms,
+        ..log
+    };
+    let logs = [
+        slow(9, log(4000, "10.0.0.1", "a.example", QueryAction::Allowed)),
+        slow(1, log(3000, "10.0.0.1", "c.example", QueryAction::Allowed)),
+        slow(1, log(2000, "10.0.0.1", "b.example", QueryAction::Allowed)),
+        slow(5, log(1000, "10.0.0.1", "a.example", QueryAction::Allowed)),
+    ];
+    db.storage.insert_query_logs(&logs).await.unwrap();
+    let ages = async |sort, direction| -> Vec<i64> {
+        let order = LogOrder { sort, direction };
+        let filter = LogFilter::default();
+        let page = db.storage.query_logs(&filter, order, 1, 10).await.unwrap();
+        let age = |log: &QueryLog| {
+            let index = logs.iter().position(|it| it.timestamp == log.timestamp);
+            4 - index.unwrap() as i64
+        };
+        page.items.iter().map(age).collect()
+    };
+    use {LogSort::*, SortDirection::*};
+    assert_eq!(ages(Timestamp, Desc).await, [1, 2, 3, 4]);
+    assert_eq!(ages(Timestamp, Asc).await, [4, 3, 2, 1]);
+    assert_eq!(ages(Domain, Asc).await, [1, 4, 2, 3]);
+    assert_eq!(ages(Domain, Desc).await, [3, 2, 1, 4]);
+    assert_eq!(ages(ResponseTime, Desc).await, [4, 1, 2, 3]);
+    assert_eq!(ages(ResponseTime, Asc).await, [2, 3, 1, 4]);
 }
 
 async fn retention_removes_only_expired_logs(db: Database) {
@@ -497,7 +532,7 @@ async fn statistics_aggregate_logs(db: Database) {
         total,
         blocked,
     };
-    let timeline = async |since| db.storage.timeline(since).await.unwrap();
+    let timeline = async |since: Timestamp| db.storage.timeline(since.onwards()).await.unwrap();
     assert_eq!(timeline(previous).await, [point(1, 2, 1), point(0, 2, 0)]);
     assert_eq!(
         timeline(previous.minus_millis(1)).await,
@@ -514,6 +549,13 @@ async fn statistics_aggregate_logs(db: Database) {
         ]
     );
     assert_eq!(timeline(hour.minus_millis(-1)).await, []);
+    let ended = db.storage.timeline(previous.minus_millis(1)..hour).await;
+    assert_eq!(ended.unwrap(), [point(2, 1, 1), point(1, 2, 1)]);
+    let cut = db
+        .storage
+        .timeline(previous.minus_millis(1)..previous)
+        .await;
+    assert_eq!(cut.unwrap(), [point(2, 1, 1)]);
     let domain = |domain: &str, count| DomainCount {
         domain: domain.into(),
         count,
@@ -618,6 +660,7 @@ contract!(
     blocklist_sources_crud,
     rules_crud_and_order,
     logs_are_paginated_and_filtered,
+    logs_are_sorted,
     retention_removes_only_expired_logs,
     devices_accumulate_activity,
     devices_are_rebuilt_from_logs,

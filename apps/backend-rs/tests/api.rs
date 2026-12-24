@@ -6,7 +6,7 @@ use hickory_proto::{op::ResponseCode, rr::RecordType};
 use mydns::{
     config::DatabaseConfig,
     db,
-    model::{LogFilter, NewQueryLog, QueryAction, Timestamp},
+    model::{LogFilter, LogOrder, NewQueryLog, QueryAction, Timestamp},
 };
 use serde_json::{Value, json};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -348,7 +348,15 @@ async fn queries_are_paginated_filtered_exported_and_deleted() {
     assert_eq!(total("domain=WWW").await, 1);
     assert_eq!(total("clientIp=10.0.0.1&domain=").await, 2);
     assert_eq!(total("from=2099-01-01T00:00:00.000Z").await, 0);
+    let first = async |order: &str| {
+        let page = app.get(&format!("/api/v1/queries?{order}")).await.json();
+        page["items"][0]["domain"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(first("sort=domain&direction=asc").await, "ads.example");
+    assert_eq!(first("sort=domain").await, "www.example");
     for invalid in [
+        "sort=nope",
+        "direction=up",
         "action=nope",
         "limit=501",
         "page=0",
@@ -415,6 +423,17 @@ async fn statistics_and_devices_come_from_the_logs() {
     };
     assert_eq!(total("24h").await, 3);
     assert_eq!(total("7d").await, 4);
+    assert_eq!(total("90d").await, 4);
+    let old = format!(
+        "from={}&to={}",
+        Timestamp::now().minus_millis(3 * day),
+        Timestamp::now().minus_millis(day)
+    );
+    assert_eq!(total(&format!("24h&{old}")).await, 1);
+    let top = app.get(&format!("/api/v1/stats/top/domains?{old}")).await;
+    assert_eq!(top.json(), json!([{ "domain": "old.example", "count": 1 }]));
+    let clients = app.get("/api/v1/stats/top/clients?period=7d").await.json();
+    assert_eq!(clients.as_array().unwrap().len(), 3);
     let top = app.get("/api/v1/stats/top/domains?limit=1").await.json();
     assert_eq!(top, json!([{ "domain": "www.example", "count": 2 }]));
     let blocked = app.get("/api/v1/stats/top/blocked").await.json();
@@ -618,6 +637,8 @@ async fn health_answers_and_stopping_keeps_the_last_queries() {
     let dir = app.stop().await;
     let path = dir.path().join("mydns.db");
     let storage = db::connect(&DatabaseConfig::Sqlite { path }).await.unwrap();
-    let page = storage.query_logs(&LogFilter::default(), 1, 10).await;
+    let page = storage
+        .query_logs(&LogFilter::default(), LogOrder::NEWEST_FIRST, 1, 10)
+        .await;
     assert_eq!(page.unwrap().total, 5);
 }

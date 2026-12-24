@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt::Write};
+use std::{collections::HashMap, fmt::Write, ops::Range};
 
 use axum::{
     Json,
@@ -10,8 +10,8 @@ use super::{
     ApiError, ApiState,
     auth::CurrentUser,
     input::{
-        Body, ById, Credentials, FilterParams, PageParams, Params, PasswordChange, RuleParams,
-        TimelineParams, TopParams,
+        Body, ById, Credentials, FilterParams, PageParams, Params, PasswordChange, PeriodParams,
+        RuleParams, SortParams, TopParams,
     },
     output::{
         ApiResult, BlocklistInfo, CacheInfo, Created, Csv, DONE, Deleted, DnsInfo, Done,
@@ -25,8 +25,8 @@ use crate::{
     live::LiveEvent,
     model::{
         BlocklistSource, BlocklistSourcePatch, Device, DevicePatch, DomainCount, LogFilter,
-        NewBlocklistSource, NewRule, PatternType, QueryAction, QueryLog, Rule, RulePatch, RuleType,
-        Settings, SettingsPatch, StatsPeriod, TimelinePoint, Timestamp, User,
+        LogOrder, NewBlocklistSource, NewRule, PatternType, QueryAction, QueryLog, Rule, RulePatch,
+        RuleType, Settings, SettingsPatch, StatsPeriod, TimelinePoint, Timestamp, User,
     },
     password,
 };
@@ -36,8 +36,21 @@ const DEFAULT_PAGE_SIZE: i64 = 50;
 const MAX_PAGE_SIZE: i64 = 500;
 const EXPORT_LIMIT: i64 = 10_000;
 
-fn last_day() -> std::ops::Range<Timestamp> {
+fn last_day() -> Range<Timestamp> {
     Timestamp::now().minus_millis(Timestamp::DAY_MS).onwards()
+}
+
+fn period(params: &PeriodParams) -> Range<Timestamp> {
+    let period = params.period.as_ref().and_then(|it| it.parse().ok());
+    let days = match period.unwrap_or(StatsPeriod::Day) {
+        StatsPeriod::Day => 1,
+        StatsPeriod::Week => 7,
+        StatsPeriod::Month => 30,
+        StatsPeriod::Quarter => 90,
+    };
+    let since = Timestamp::now().minus_millis(days * Timestamp::DAY_MS);
+    let onwards = params.from.unwrap_or(since).onwards();
+    onwards.start..params.to.unwrap_or(onwards.end)
 }
 
 fn percentage(part: f64, total: f64) -> i64 {
@@ -107,15 +120,9 @@ pub async fn overview(_: CurrentUser, State(state): State<ApiState>) -> ApiResul
 pub async fn timeline(
     _: CurrentUser,
     State(state): State<ApiState>,
-    Params(params): Params<TimelineParams>,
+    Params(params): Params<PeriodParams>,
 ) -> ApiResult<Vec<TimelinePoint>> {
-    let period = params.period.and_then(|period| period.parse().ok());
-    let days = match period.unwrap_or(StatsPeriod::Day) {
-        StatsPeriod::Day => 1,
-        StatsPeriod::Week => 7,
-    };
-    let since = Timestamp::now().minus_millis(days * Timestamp::DAY_MS);
-    Ok(Json(state.storage.timeline(since).await?))
+    Ok(Json(state.storage.timeline(period(&params)).await?))
 }
 
 fn top_limit(params: &TopParams) -> i64 {
@@ -130,31 +137,40 @@ fn top_limit(params: &TopParams) -> i64 {
 pub async fn top_domains(
     _: CurrentUser,
     State(state): State<ApiState>,
+    Params(range): Params<PeriodParams>,
     Params(params): Params<TopParams>,
 ) -> ApiResult<Vec<DomainCount>> {
     let limit = top_limit(&params);
-    let domains = state.storage.top_domains(last_day(), None, limit).await?;
+    let domains = state
+        .storage
+        .top_domains(period(&range), None, limit)
+        .await?;
     Ok(Json(domains))
 }
 
 pub async fn top_blocked(
     _: CurrentUser,
     State(state): State<ApiState>,
+    Params(range): Params<PeriodParams>,
     Params(params): Params<TopParams>,
 ) -> ApiResult<Vec<DomainCount>> {
     let action = Some(QueryAction::Blocked);
     let limit = top_limit(&params);
-    let domains = state.storage.top_domains(last_day(), action, limit).await?;
+    let domains = state
+        .storage
+        .top_domains(period(&range), action, limit)
+        .await?;
     Ok(Json(domains))
 }
 
 pub async fn top_clients(
     _: CurrentUser,
     State(state): State<ApiState>,
+    Params(range): Params<PeriodParams>,
     Params(params): Params<TopParams>,
 ) -> ApiResult<Vec<TopClient>> {
     let limit = top_limit(&params);
-    let clients = state.storage.top_clients(last_day(), limit).await?;
+    let clients = state.storage.top_clients(period(&range), limit).await?;
     let mut aliases: HashMap<_, _> = state
         .storage
         .devices()
@@ -205,9 +221,10 @@ fn log_filter(params: FilterParams) -> Result<LogFilter, ApiError> {
 async fn log_page(
     state: &ApiState,
     filter: &LogFilter,
+    order: LogOrder,
     Page { page, limit }: Page,
 ) -> ApiResult<QueryLogPage> {
-    let logs = state.storage.query_logs(filter, page, limit).await?;
+    let logs = state.storage.query_logs(filter, order, page, limit).await?;
     Ok(Json(QueryLogPage {
         items: logs.items,
         total: logs.total,
@@ -221,9 +238,14 @@ pub async fn queries(
     _: CurrentUser,
     State(state): State<ApiState>,
     Params(filter): Params<FilterParams>,
+    Params(order): Params<SortParams>,
     Params(params): Params<PageParams>,
 ) -> ApiResult<QueryLogPage> {
-    log_page(&state, &log_filter(filter)?, page(&params)?).await
+    let order = LogOrder {
+        sort: order.sort.unwrap_or(LogOrder::NEWEST_FIRST.sort),
+        direction: order.direction.unwrap_or(LogOrder::NEWEST_FIRST.direction),
+    };
+    log_page(&state, &log_filter(filter)?, order, page(&params)?).await
 }
 
 pub async fn delete_queries(_: CurrentUser, State(state): State<ApiState>) -> ApiResult<Deleted> {
@@ -456,7 +478,7 @@ pub async fn device_queries(
         client_ip: Some(device.ip),
         ..LogFilter::default()
     };
-    log_page(&state, &filter, page(&params)?).await
+    log_page(&state, &filter, LogOrder::NEWEST_FIRST, page(&params)?).await
 }
 
 pub async fn settings(_: CurrentUser, State(state): State<ApiState>) -> ApiResult<Settings> {

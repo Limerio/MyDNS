@@ -195,17 +195,36 @@ macro_rules! impl_sql_storage {
                 }
             }
 
+            /// With the same direction on both columns, SQLite reads the pages from its index.
+            const fn order_by(order: LogOrder) -> &'static str {
+                match (order.sort, order.direction) {
+                    (LogSort::Timestamp, SortDirection::Desc) => "time DESC, id DESC",
+                    (LogSort::Timestamp, SortDirection::Asc) => "time, id",
+                    (LogSort::Domain, SortDirection::Desc) => "domain DESC, time DESC, id DESC",
+                    (LogSort::Domain, SortDirection::Asc) => "domain, time DESC, id DESC",
+                    (LogSort::ResponseTime, SortDirection::Desc) => {
+                        "response_time_ms DESC, time DESC, id DESC"
+                    }
+                    (LogSort::ResponseTime, SortDirection::Asc) => {
+                        "response_time_ms, time DESC, id DESC"
+                    }
+                }
+            }
+
             impl $storage {
                 async fn fetch_logs(
                     &self,
                     filter: &LogFilter,
+                    order: LogOrder,
                     limit: i64,
                     offset: i64,
                 ) -> Result<Vec<QueryLog>> {
                     let mut query = QueryBuilder::<$db>::new("SELECT * FROM query_logs");
                     push_filter(&mut query, filter);
                     query
-                        .push(" ORDER BY time DESC, id DESC LIMIT ")
+                        .push(" ORDER BY ")
+                        .push(order_by(order))
+                        .push(" LIMIT ")
                         .push_bind(limit)
                         .push(" OFFSET ")
                         .push_bind(offset);
@@ -570,6 +589,7 @@ macro_rules! impl_sql_storage {
                 async fn query_logs(
                     &self,
                     filter: &LogFilter,
+                    order: LogOrder,
                     page: i64,
                     limit: i64,
                 ) -> Result<LogPage> {
@@ -581,7 +601,7 @@ macro_rules! impl_sql_storage {
                         .await
                         .map_err(StorageError::new)?;
                     let offset = page.saturating_sub(1).saturating_mul(limit);
-                    let items = self.fetch_logs(filter, limit, offset).await?;
+                    let items = self.fetch_logs(filter, order, limit, offset).await?;
                     Ok(LogPage { items, total })
                 }
 
@@ -590,7 +610,8 @@ macro_rules! impl_sql_storage {
                     filter: &LogFilter,
                     limit: i64,
                 ) -> Result<Vec<QueryLog>> {
-                    self.fetch_logs(filter, limit, 0).await
+                    self.fetch_logs(filter, LogOrder::NEWEST_FIRST, limit, 0)
+                        .await
                 }
 
                 async fn delete_query_logs(&self) -> Result<u64> {
@@ -741,23 +762,25 @@ macro_rules! impl_sql_storage {
                     })
                 }
 
-                async fn timeline(&self, since: Timestamp) -> Result<Vec<TimelinePoint>> {
+                async fn timeline(&self, period: Range<Timestamp>) -> Result<Vec<TimelinePoint>> {
                     // Jumps from hour to hour and counts each one in the indexes.
                     // GROUP BY on the hour would sort every row of the period.
                     let rows = sqlx::query(concat!(
                         "WITH RECURSIVE hours (hour) AS (",
-                        "SELECT MIN(time) / 3600000 * 3600000 FROM query_logs WHERE time >= $1 ",
+                        "SELECT MIN(time) / 3600000 * 3600000 FROM query_logs ",
+                        "WHERE time >= $1 AND time < $2 ",
                         "UNION ALL ",
                         "SELECT (SELECT MIN(time) / 3600000 * 3600000 FROM query_logs ",
-                        "WHERE time >= hour + 3600000) FROM hours WHERE hour IS NOT NULL) ",
+                        "WHERE time >= hour + 3600000 AND time < $2) FROM hours WHERE hour IS NOT NULL) ",
                         "SELECT hour, ",
                         "(SELECT COUNT(*) FROM query_logs WHERE time >= ", $greatest,
-                        "(hour, $1) AND time < hour + 3600000) AS total, ",
+                        "(hour, $1) AND time < ", $least, "(hour + 3600000, $2)) AS total, ",
                         "(SELECT COUNT(*) FROM query_logs WHERE action = 'blocked' AND time >= ",
-                        $greatest, "(hour, $1) AND time < hour + 3600000) AS blocked ",
+                        $greatest, "(hour, $1) AND time < ", $least, "(hour + 3600000, $2)) AS blocked ",
                         "FROM hours WHERE hour IS NOT NULL ORDER BY hour",
                     ))
-                    .bind(since.as_millis())
+                    .bind(period.start.as_millis())
+                    .bind(period.end.as_millis())
                     .fetch_all(&self.pool)
                     .await
                     .map_err(StorageError::new)?;

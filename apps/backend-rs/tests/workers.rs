@@ -5,7 +5,7 @@ use mydns::{
     db::{self, Storage},
     dns::QueryEvent,
     live::{LiveBus, LiveEvent},
-    model::{LogFilter, NewQueryLog, QueryAction, Settings, Timestamp},
+    model::{LogFilter, LogOrder, NewQueryLog, QueryAction, Settings, Timestamp},
     workers::{EVENT_QUEUE, Recorder, roll_up},
 };
 use serde_json::{Value, json};
@@ -64,7 +64,9 @@ impl Running {
 }
 
 async fn logged(storage: &Arc<dyn Storage>) -> i64 {
-    let page = storage.query_logs(&LogFilter::default(), 1, 1).await;
+    let page = storage
+        .query_logs(&LogFilter::default(), LogOrder::NEWEST_FIRST, 1, 1)
+        .await;
     page.unwrap().total
 }
 
@@ -94,7 +96,7 @@ async fn queries_and_devices_are_written_in_the_background() {
 
     wait_until(async || storage.devices().await.unwrap().len() == 2).await;
     let page = storage
-        .query_logs(&LogFilter::default(), 1, 10)
+        .query_logs(&LogFilter::default(), LogOrder::NEWEST_FIRST, 1, 10)
         .await
         .unwrap();
     assert_eq!(page.total, 3);

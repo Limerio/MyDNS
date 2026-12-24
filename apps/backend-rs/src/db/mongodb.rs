@@ -12,9 +12,9 @@ use serde::de::DeserializeOwned;
 use super::{Result, Storage, StorageError};
 use crate::model::{
     BlocklistSource, BlocklistSourcePatch, ClientCount, Device, DeviceActivity, DevicePatch,
-    DomainCount, HourlyStats, LogFilter, LogPage, LogTotals, NewBlocklistSource, NewQueryLog,
-    NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings, SettingsPatch,
-    StatsHourly, SyncStatus, TimelinePoint, Timestamp, User,
+    DomainCount, HourlyStats, LogFilter, LogOrder, LogPage, LogSort, LogTotals, NewBlocklistSource,
+    NewQueryLog, NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings,
+    SettingsPatch, SortDirection, StatsHourly, SyncStatus, TimelinePoint, Timestamp, User,
 };
 
 const DEFAULT_DATABASE: &str = "test";
@@ -161,11 +161,17 @@ impl MongodbStorage {
         documents.iter().map(map).collect()
     }
 
-    async fn logs(&self, filter: Document, limit: i64, skip: u64) -> Result<Vec<QueryLog>> {
+    async fn logs(
+        &self,
+        filter: Document,
+        order: LogOrder,
+        limit: i64,
+        skip: u64,
+    ) -> Result<Vec<QueryLog>> {
         let documents: Vec<Document> = self
             .collection("query_logs")
             .find(filter)
-            .sort(doc! { "timestamp": -1, "_id": -1 })
+            .sort(log_sort(order))
             .skip(skip)
             .limit(limit)
             .await
@@ -376,6 +382,19 @@ fn log_filter(filter: &LogFilter) -> Document {
         query.insert("timestamp", range);
     }
     query
+}
+
+fn log_sort(order: LogOrder) -> Document {
+    let direction = match order.direction {
+        SortDirection::Asc => 1,
+        SortDirection::Desc => -1,
+    };
+    match order.sort {
+        LogSort::Timestamp => doc! { "timestamp": direction, "_id": direction },
+        LogSort::Domain | LogSort::ResponseTime => {
+            doc! { order.sort.as_str(): direction, "timestamp": -1, "_id": -1 }
+        }
+    }
 }
 
 fn period_filter(period: Range<Timestamp>) -> Document {
@@ -649,7 +668,13 @@ impl Storage for MongodbStorage {
         Ok(())
     }
 
-    async fn query_logs(&self, filter: &LogFilter, page: i64, limit: i64) -> Result<LogPage> {
+    async fn query_logs(
+        &self,
+        filter: &LogFilter,
+        order: LogOrder,
+        page: i64,
+        limit: i64,
+    ) -> Result<LogPage> {
         let filter = log_filter(filter);
         let total = self
             .collection("query_logs")
@@ -657,7 +682,7 @@ impl Storage for MongodbStorage {
             .await
             .map_err(StorageError::new)?;
         let skip = page.saturating_sub(1).saturating_mul(limit);
-        let items = self.logs(filter, limit, skip.unsigned_abs()).await?;
+        let items = self.logs(filter, order, limit, skip.unsigned_abs()).await?;
         Ok(LogPage {
             items,
             total: i64::try_from(total).map_err(StorageError::new)?,
@@ -665,7 +690,8 @@ impl Storage for MongodbStorage {
     }
 
     async fn export_query_logs(&self, filter: &LogFilter, limit: i64) -> Result<Vec<QueryLog>> {
-        self.logs(log_filter(filter), limit, 0).await
+        self.logs(log_filter(filter), LogOrder::NEWEST_FIRST, limit, 0)
+            .await
     }
 
     async fn delete_query_logs(&self) -> Result<u64> {
@@ -807,10 +833,10 @@ impl Storage for MongodbStorage {
         })
     }
 
-    async fn timeline(&self, since: Timestamp) -> Result<Vec<TimelinePoint>> {
+    async fn timeline(&self, period: Range<Timestamp>) -> Result<Vec<TimelinePoint>> {
         let millis = doc! { "$toLong": "$timestamp" };
         self.aggregate(vec![
-            doc! { "$match": period_filter(since.onwards()) },
+            doc! { "$match": period_filter(period) },
             doc! { "$group": {
                 "_id": { "$subtract": [&millis, { "$mod": [&millis, Timestamp::HOUR_MS] }] },
                 "total": { "$sum": 1 },

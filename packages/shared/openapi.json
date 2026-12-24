@@ -113,8 +113,32 @@
               "type": "string",
               "enum": [
                 "24h",
-                "7d"
+                "7d",
+                "30d",
+                "90d"
               ]
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Replaces the start given by `period`.",
+            "schema": {
+              "description": "Replaces the start given by `period`.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "description": "Not included. Without it, the period goes on until now.",
+            "schema": {
+              "description": "Not included. Without it, the period goes on until now.",
+              "type": "string",
+              "format": "date-time"
             },
             "style": "form"
           }
@@ -154,6 +178,42 @@
     "/api/v1/stats/top/domains": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "90d"
+              ]
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Replaces the start given by `period`.",
+            "schema": {
+              "description": "Replaces the start given by `period`.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "description": "Not included. Without it, the period goes on until now.",
+            "schema": {
+              "description": "Not included. Without it, the period goes on until now.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
           {
             "in": "query",
             "name": "limit",
@@ -201,6 +261,42 @@
         "parameters": [
           {
             "in": "query",
+            "name": "period",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "90d"
+              ]
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Replaces the start given by `period`.",
+            "schema": {
+              "description": "Replaces the start given by `period`.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "description": "Not included. Without it, the period goes on until now.",
+            "schema": {
+              "description": "Not included. Without it, the period goes on until now.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
             "name": "limit",
             "schema": {
               "type": "integer",
@@ -244,6 +340,42 @@
     "/api/v1/stats/top/clients": {
       "get": {
         "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d",
+                "90d"
+              ]
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Replaces the start given by `period`.",
+            "schema": {
+              "description": "Replaces the start given by `period`.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "description": "Not included. Without it, the period goes on until now.",
+            "schema": {
+              "description": "Not included. Without it, the period goes on until now.",
+              "type": "string",
+              "format": "date-time"
+            },
+            "style": "form"
+          },
           {
             "in": "query",
             "name": "limit",
@@ -333,6 +465,31 @@
             "schema": {
               "type": "string",
               "format": "date-time"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "timestamp",
+                "domain",
+                "responseTimeMs"
+              ]
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
             },
             "style": "form"
           },
