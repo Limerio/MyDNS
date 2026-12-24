@@ -4,6 +4,7 @@ import { OptionSelect } from "@/components/OptionSelect";
 import { ErrorText } from "@/components/ui/error-text";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 import { useFieldContext } from "@/components/form/context";
 
 type ControlProps = "id" | "name" | "value" | "onChange" | "onBlur" | "type" | "children";
@@ -31,15 +32,21 @@ const useControl = <T extends string>({ label, hideLabel }: LabelProps) => {
     "aria-describedby": invalid ? errorId : undefined,
   };
 
-  const wrap = (children: ReactNode) => (
-    <div className="space-y-2">
-      {!hideLabel && <Label htmlFor={id}>{label}</Label>}
-      {children}
-      {invalid && (
-        <p id={errorId} role="alert">
-          <ErrorText>{error}</ErrorText>
-        </p>
+  const wrap = (children: ReactNode, reservesError = true) => (
+    <div>
+      {!hideLabel && (
+        <Label htmlFor={id} className="mb-2">
+          {label}
+        </Label>
       )}
+      {children}
+      <div className={cn(!hideLabel && reservesError && "mt-1 -mb-3 min-h-4.5")}>
+        {invalid && (
+          <p id={errorId} role="alert">
+            <ErrorText>{error}</ErrorText>
+          </p>
+        )}
+      </div>
     </div>
   );
 
@@ -90,5 +97,6 @@ export const SelectField = <T extends string>({
       options={options}
       onValueChange={(value) => field.handleChange(() => value)}
     />,
+    false,
   );
 };

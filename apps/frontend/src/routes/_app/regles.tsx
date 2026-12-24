@@ -3,7 +3,8 @@ import type { Rule } from "@mydns/shared";
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Scale, Trash2 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import type * as z from "zod/mini";
 import { DangerDialog } from "@/components/DangerDialog";
 import { useAppForm } from "@/components/form/useAppForm";
@@ -12,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
 import { Row, Rows } from "@/components/ui/row-presence";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { createRuleMutation, deleteRuleMutation, rulesQuery } from "@/api/rules";
@@ -62,11 +64,12 @@ const DeleteRuleButton = ({ rule }: { rule: Rule }) => {
 
 interface RuleListProps {
   rules: Rule[] | undefined;
-  emptyLabel: string;
+  emptyTitle: string;
+  emptyText: string;
 }
 
-const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
-  <div className="space-y-2">
+const RuleList = ({ rules, emptyTitle, emptyText }: RuleListProps) => (
+  <div className="relative flow-root min-h-46">
     {!rules && (
       <SkeletonRows
         count={3}
@@ -75,13 +78,21 @@ const RuleList = ({ rules, emptyLabel }: RuleListProps) => (
     )}
     {rules && (
       <div>
-        <Rows className="text-sm text-muted-foreground">
+        <AnimatePresence initial={false}>
           {rules.length === 0 && (
-            <Row key="empty" className="pb-2">
-              <p>{emptyLabel}</p>
-            </Row>
+            <motion.div
+              className="pointer-events-none absolute inset-0"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+            >
+              <Empty icon={Scale} title={emptyTitle} className="h-full">
+                {emptyText}
+              </Empty>
+            </motion.div>
           )}
-        </Rows>
+        </AnimatePresence>
         <Rows className="-mb-2">
           {rules.map((r) => (
             <Row key={r._id} className="pb-2">
@@ -187,14 +198,22 @@ const RulesPage = () => {
         <TabsContent value="deny">
           <Card>
             <CardContent className="pt-6">
-              <RuleList rules={denyRules} emptyLabel="Aucune règle de blocage" />
+              <RuleList
+                rules={denyRules}
+                emptyTitle="Aucune règle de blocage"
+                emptyText="Ajoutez un domaine ci-dessus pour le bloquer, même s'il n'est dans aucune liste."
+              />
             </CardContent>
           </Card>
         </TabsContent>
         <TabsContent value="allow">
           <Card>
             <CardContent className="pt-6">
-              <RuleList rules={allowRules} emptyLabel="Aucune règle d'autorisation" />
+              <RuleList
+                rules={allowRules}
+                emptyTitle="Aucune règle d'autorisation"
+                emptyText="Ajoutez un domaine ci-dessus pour l'autoriser, même s'il est dans une liste."
+              />
             </CardContent>
           </Card>
         </TabsContent>

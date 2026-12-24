@@ -1,26 +1,41 @@
-import type { QueryAction } from "@mydns/shared";
+import type { paths, QueryAction } from "@mydns/shared";
 import { keepPreviousData, mutationOptions, queryOptions } from "@tanstack/react-query";
 import { api } from "./http";
 
 interface QueryLogFilters {
   domain: string;
   action: QueryAction | "";
+  clientIp: string;
+}
+
+type LogParams = NonNullable<paths["/api/v1/queries"]["get"]["parameters"]["query"]>;
+
+export type LogSort = NonNullable<LogParams["sort"]>;
+
+export interface LogOrder {
+  sort: LogSort;
+  direction: NonNullable<LogParams["direction"]>;
 }
 
 const QUERY_LOG_KEY = ["query-log"];
 
-const given = ({ domain, action }: QueryLogFilters) => ({
+const given = ({ domain, action, clientIp }: QueryLogFilters) => ({
   domain: domain || undefined,
   action: action || undefined,
+  clientIp: clientIp || undefined,
 });
 
-export const queryLogQuery = ({ page, ...filters }: QueryLogFilters & { page: number }) =>
+export const queryLogQuery = ({
+  page,
+  order,
+  ...filters
+}: QueryLogFilters & { page: number; order: LogOrder }) =>
   queryOptions({
-    queryKey: [...QUERY_LOG_KEY, { page, ...filters }],
+    queryKey: [...QUERY_LOG_KEY, { page, order, ...filters }],
     queryFn: ({ signal }) =>
       api.GET("/api/v1/queries", {
         signal,
-        params: { query: { ...given(filters), page, limit: 50 } },
+        params: { query: { ...given(filters), ...order, page, limit: 50 } },
       }),
     refetchInterval: 10000,
     placeholderData: keepPreviousData,

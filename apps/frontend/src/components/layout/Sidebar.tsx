@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, type LinkProps } from "@tanstack/react-router";
+import { Link, useRouterState, type LinkProps } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   LayoutDashboard,
@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 const links: { to: LinkProps["to"]; label: string; icon: LucideIcon }[] = [
   { to: "/", label: "Tableau de bord", icon: LayoutDashboard },
@@ -25,21 +26,65 @@ const links: { to: LinkProps["to"]; label: string; icon: LucideIcon }[] = [
   { to: "/parametres", label: "Paramètres", icon: Settings },
 ];
 
+const LINK_HEIGHT = "h-10 pointer-coarse:h-11";
+
+const PILL = `${LINK_HEIGHT} pointer-events-none absolute inset-x-0 top-0 -z-10 rounded-md`;
+
+const slideTo = (index: number) => ({
+  transform: `translateY(calc(${index} * (100% + 0.25rem)))`,
+});
+
 const NavLinks = ({ onNavigate }: { onNavigate?: () => void }) => {
+  const pathname = useRouterState({ select: ({ location }) => location.pathname });
+  const active = links.findIndex(({ to }) =>
+    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`),
+  );
+
+  const [hover, setHover] = useState({ index: 0, shown: false, glides: false });
+
   return (
-    <nav className="flex flex-1 flex-col gap-1">
-      {links.map(({ to, label, icon: Icon }) => (
+    <nav
+      className="relative isolate flex flex-1 flex-col gap-1"
+      onPointerLeave={() => setHover(({ index }) => ({ index, shown: false, glides: false }))}
+    >
+      <span
+        className={cn(
+          PILL,
+          "bg-muted/50 duration-150 ease-out",
+          hover.glides
+            ? "transition-[transform,opacity] motion-reduce:transition-opacity"
+            : "transition-opacity",
+          !hover.shown && "opacity-0",
+        )}
+        style={slideTo(hover.index)}
+        aria-hidden
+      />
+      {active >= 0 && (
+        <span
+          className={cn(
+            PILL,
+            "bg-muted transition-transform duration-250 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none",
+          )}
+          style={slideTo(active)}
+          aria-hidden
+        />
+      )}
+      {links.map(({ to, label, icon: Icon }, index) => (
         <Link
           key={to}
           to={to}
           activeOptions={{ exact: to === "/", includeSearch: false }}
           onClick={onNavigate}
-          className="flex items-center gap-3 focus-ring min-h-10 rounded-md px-3 py-2 text-sm font-semibold transition-colors pointer-coarse:min-h-11"
+          onPointerEnter={({ pointerType }) => {
+            if (pointerType === "touch") return;
+            setHover(({ shown }) => ({ index, shown: true, glides: shown }));
+          }}
+          className={`${LINK_HEIGHT} flex focus-ring items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors duration-150 ease-[ease]`}
           activeProps={{
-            className: "bg-muted text-bright",
+            className: "text-bright",
           }}
           inactiveProps={{
-            className: "text-foreground/80 hover:bg-muted/50 hover:text-foreground",
+            className: "text-foreground/80 hover:text-foreground",
           }}
         >
           <Icon className="size-4" />

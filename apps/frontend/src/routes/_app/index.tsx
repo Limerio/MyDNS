@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { Activity, Ban, Shield, Users } from "lucide-react";
+import { Activity, Ban, ChartLine, Shield, ShieldCheck, Users } from "lucide-react";
 import { LoadError, LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { QueryFeed } from "@/components/dashboard/QueryFeed";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
 import { RollingCount } from "@/components/ui/rolling-count";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { statsOverviewQuery, statsTimelineQuery, topBlockedQuery } from "@/api/stats";
@@ -15,7 +16,9 @@ const TOP_LIMIT = 10;
 
 const DashboardPage = () => {
   const { data: overview, isError: overviewFailed } = useQuery(statsOverviewQuery);
-  const { data: timeline, isError: timelineFailed } = useQuery(statsTimelineQuery("24h"));
+  const { data: timeline, isError: timelineFailed } = useQuery(
+    statsTimelineQuery({ period: "24h" }),
+  );
   const { data: topBlocked, isError: topBlockedFailed } = useQuery(topBlockedQuery(TOP_LIMIT));
 
   return (
@@ -66,10 +69,9 @@ const DashboardPage = () => {
               {!timeline &&
                 (timelineFailed ? <LoadError /> : <Skeleton className="h-full w-full" />)}
               {timeline?.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Aucune requête sur les dernières 24 heures. Le graphique se remplit dès qu'un
-                  appareil utilise MyDNS comme serveur DNS.
-                </p>
+                <Empty icon={ChartLine} title="Aucune requête en 24 heures" className="h-full">
+                  Le graphique se remplit dès qu'un appareil utilise MyDNS comme serveur DNS.
+                </Empty>
               )}
               {timeline && timeline.length > 0 && (
                 <LoadErrorBoundary>
@@ -97,9 +99,9 @@ const DashboardPage = () => {
                   <SkeletonRows count={TOP_LIMIT} className="h-8" />
                 ))}
               {topBlocked?.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Aucun domaine bloqué sur les dernières 24 heures.
-                </p>
+                <Empty icon={ShieldCheck} title="Aucun domaine bloqué" className="h-80">
+                  Les domaines bloqués ces dernières 24 heures s'affichent ici.
+                </Empty>
               )}
               {topBlocked?.map((item, i) => (
                 <div

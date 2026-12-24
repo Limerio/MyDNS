@@ -1,18 +1,28 @@
-import type { QueryAction } from "@mydns/shared";
+import type { Device, QueryAction } from "@mydns/shared";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Download, Search, Trash2 } from "lucide-react";
+import { Download, List, Search, SearchX, Trash2 } from "lucide-react";
 import { DangerDialog } from "@/components/DangerDialog";
 import { OptionSelect } from "@/components/OptionSelect";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/combobox";
+import { Empty } from "@/components/ui/empty";
+import { InputGroup, INPUT_GROUP_INPUT } from "@/components/ui/input-group";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
+import { SortButton } from "@/components/queries/SortButton";
 import { Pagination } from "@/components/queries/Pagination";
-import { exportQueryLogMutation, purgeQueryLogMutation, queryLogQuery } from "@/api/queryLog";
+import { devicesQuery } from "@/api/devices";
+import {
+  exportQueryLogMutation,
+  purgeQueryLogMutation,
+  queryLogQuery,
+  type LogOrder,
+} from "@/api/queryLog";
 import { cn, formatDate } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useScrollTop } from "@/lib/useScrollTop";
@@ -25,6 +35,15 @@ const ACTIONS = [
   { value: "blocked", label: "Bloquées" },
   { value: "cached", label: "Cache" },
 ] as const;
+const NEWEST_FIRST: LogOrder = { sort: "timestamp", direction: "desc" };
+const ORDERS: readonly { value: string; label: string; order: LogOrder }[] = [
+  { label: "Plus récentes", order: NEWEST_FIRST },
+  { label: "Plus anciennes", order: { sort: "timestamp", direction: "asc" } as const },
+  { label: "Domaine, A à Z", order: { sort: "domain", direction: "asc" } as const },
+  { label: "Domaine, Z à A", order: { sort: "domain", direction: "desc" } as const },
+  { label: "Plus lentes", order: { sort: "responseTimeMs", direction: "desc" } as const },
+  { label: "Plus rapides", order: { sort: "responseTimeMs", direction: "asc" } as const },
+].map((option) => ({ ...option, value: `${option.order.sort} ${option.order.direction}` }));
 const ROW_HEIGHT = { phone: 64, wide: 40 };
 const ROW_CLASS = "h-16 border-b border-border/60 md:h-10";
 
@@ -34,11 +53,17 @@ const QueriesPage = () => {
   const [page, setPage] = useState(1);
   const [domain, setDomain] = useState("");
   const [action, setAction] = useState<QueryAction | "">("");
+  const [client, setClient] = useState<Device | null>(null);
+  const [order, setOrder] = useState<LogOrder>(NEWEST_FIRST);
   const [purgeOpen, setPurgeOpen] = useState(false);
   const parentRef = useRef<HTMLDivElement>(null);
 
-  const { data, isPlaceholderData } = useQuery(queryLogQuery({ page, domain, action }));
-  useScrollTop(parentRef, `${page} ${domain} ${action}`, isPlaceholderData);
+  const filters = { domain, action, clientIp: client?.ip ?? "" };
+  const filtered = Object.values(filters).some(Boolean);
+
+  const { data, isPlaceholderData } = useQuery(queryLogQuery({ page, order, ...filters }));
+  const { data: devices } = useQuery(devicesQuery);
+  useScrollTop(parentRef, JSON.stringify([page, order, filters]), isPlaceholderData);
 
   const rowHeight = useMediaQuery("(width >= 48rem)") ? ROW_HEIGHT.wide : ROW_HEIGHT.phone;
   const items = data?.items ?? [];
@@ -62,11 +87,24 @@ const QueriesPage = () => {
   const exportCsv = useMutation(exportQueryLogMutation);
 
   const handleExport = () => {
-    exportCsv.mutate({ domain, action });
+    exportCsv.mutate(filters);
+  };
+
+  const handleOrder = (next: LogOrder) => {
+    setOrder(next);
+    setPage(1);
+  };
+
+  const clearFilters = () => {
+    searchForm.reset();
+    setDomain("");
+    setAction("");
+    setClient(null);
+    setPage(1);
   };
 
   return (
-    <div className="w-full space-y-6">
+    <div className="page-fit">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div data-sky-quiet>
           <h1 className="text-3xl font-bold">Requêtes DNS</h1>
@@ -101,20 +139,22 @@ const QueriesPage = () => {
 
       <div className="flex flex-wrap gap-3">
         <searchForm.AppForm>
-          <searchForm.Form className="flex min-w-0 gap-2">
-            <searchForm.AppField name="domain">
-              {(field) => (
-                <field.TextField
-                  label="Filtrer par domaine"
-                  hideLabel
-                  placeholder="Filtrer par domaine…"
-                  className="w-64 min-w-0"
-                />
-              )}
-            </searchForm.AppField>
-            <searchForm.SubmitButton variant="outline" aria-label="Rechercher">
-              <Search className="size-4" />
-            </searchForm.SubmitButton>
+          <searchForm.Form className="w-full sm:w-72">
+            <InputGroup>
+              <searchForm.AppField name="domain">
+                {(field) => (
+                  <field.TextField
+                    label="Filtrer par domaine"
+                    hideLabel
+                    placeholder="Filtrer par domaine…"
+                    className={INPUT_GROUP_INPUT}
+                  />
+                )}
+              </searchForm.AppField>
+              <searchForm.SubmitButton variant="ghost" size="icon" aria-label="Rechercher">
+                <Search className="size-4" />
+              </searchForm.SubmitButton>
+            </InputGroup>
           </searchForm.Form>
         </searchForm.AppForm>
         <OptionSelect
@@ -125,35 +165,89 @@ const QueriesPage = () => {
             setAction(value === "all" ? "" : value);
             setPage(1);
           }}
-          className="w-56"
+          className="w-full sm:w-52"
+        />
+        <Combobox
+          items={devices ?? []}
+          value={client}
+          onValueChange={(next) => {
+            setClient(next);
+            setPage(1);
+          }}
+          getKey={(device) => device.ip}
+          getLabel={(device) => (device.alias ? `${device.alias} (${device.ip})` : device.ip)}
+          label="Filtrer par client"
+          placeholder="Tous les clients"
+          emptyLabel="Aucun client trouvé"
+          clearLabel="Afficher tous les clients"
+          className="w-full sm:w-80"
+        />
+        <OptionSelect
+          aria-label="Trier"
+          value={`${order.sort} ${order.direction}`}
+          options={ORDERS}
+          onValueChange={(value) => {
+            const next = ORDERS.find((option) => option.value === value);
+            if (next) handleOrder(next.order);
+          }}
+          className="w-full sm:w-52 md:hidden"
         />
       </div>
 
-      <Card>
+      <Card className="md:min-h-0 md:flex-1">
         <CardHeader className="px-4 md:px-6">
           <CardTitle>Historique</CardTitle>
         </CardHeader>
-        <CardContent className="px-4 md:px-6">
+        <CardContent className="flex min-h-0 flex-1 flex-col px-4 md:px-6">
           <div
             className={cn(
               "hidden gap-2 border-b border-border pb-2 text-xs text-muted-foreground md:grid",
               COLUMNS,
             )}
           >
-            <span>Horodatage</span>
-            <span>Domaine</span>
+            <SortButton
+              column="timestamp"
+              label="Horodatage"
+              order={order}
+              onChange={handleOrder}
+            />
+            <SortButton column="domain" label="Domaine" order={order} onChange={handleOrder} />
             <span>Client</span>
             <span>Action</span>
-            <span>Temps</span>
+            <SortButton
+              column="responseTimeMs"
+              label="Temps"
+              order={order}
+              onChange={handleOrder}
+            />
           </div>
           <div
             ref={parentRef}
             className={cn(
-              "h-[520px] overflow-auto transition-opacity duration-150 ease-out",
+              "h-[520px] overflow-auto md:h-auto md:min-h-0 md:flex-1 transition-opacity duration-150 ease-out",
               isPlaceholderData && "opacity-60 delay-100",
             )}
           >
             {!data && <SkeletonRows count={13} className={ROW_CLASS} />}
+            {data?.items.length === 0 &&
+              (filtered ? (
+                <Empty
+                  icon={SearchX}
+                  title="Aucun résultat"
+                  className="h-full"
+                  action={
+                    <Button variant="outline" onClick={clearFilters}>
+                      Effacer les filtres
+                    </Button>
+                  }
+                >
+                  Aucune requête ne correspond à ces filtres.
+                </Empty>
+              ) : (
+                <Empty icon={List} title="Aucune requête enregistrée" className="h-full">
+                  L'historique se remplit dès qu'un appareil utilise MyDNS comme serveur DNS.
+                </Empty>
+              ))}
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>
               {virtualizer.getVirtualItems().map((row) => {
                 const q = items[row.index];

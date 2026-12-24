@@ -5,6 +5,7 @@ import { api } from "./http";
 type TimelineParams = NonNullable<paths["/api/v1/stats/timeline"]["get"]["parameters"]["query"]>;
 
 export type StatsPeriod = NonNullable<TimelineParams["period"]>;
+export type StatsRange = { period: StatsPeriod } | { from: string; to: string };
 
 export const statsOverviewQuery = queryOptions({
   queryKey: ["stats", "overview"],
@@ -12,19 +13,19 @@ export const statsOverviewQuery = queryOptions({
   refetchInterval: 30000,
 });
 
-export const statsTimelineQuery = (period: StatsPeriod) =>
+export const statsTimelineQuery = (range: StatsRange) =>
   queryOptions({
-    queryKey: ["stats", "timeline", period],
+    queryKey: ["stats", "timeline", range],
     queryFn: ({ signal }) =>
-      api.GET("/api/v1/stats/timeline", { signal, params: { query: { period } } }),
+      api.GET("/api/v1/stats/timeline", { signal, params: { query: range } }),
     refetchInterval: 60000,
   });
 
-export const topDomainsQuery = (limit: number) =>
+export const topDomainsQuery = (limit: number, range: StatsRange) =>
   queryOptions({
-    queryKey: ["stats", "top-domains", limit],
+    queryKey: ["stats", "top-domains", limit, range],
     queryFn: ({ signal }) =>
-      api.GET("/api/v1/stats/top/domains", { signal, params: { query: { limit } } }),
+      api.GET("/api/v1/stats/top/domains", { signal, params: { query: { ...range, limit } } }),
   });
 
 export const topBlockedQuery = (limit: number) =>
@@ -35,9 +36,9 @@ export const topBlockedQuery = (limit: number) =>
     refetchInterval: 60000,
   });
 
-export const topClientsQuery = (limit: number) =>
+export const topClientsQuery = (limit: number, range: StatsRange) =>
   queryOptions({
-    queryKey: ["stats", "top-clients", limit],
+    queryKey: ["stats", "top-clients", limit, range],
     queryFn: ({ signal }) =>
-      api.GET("/api/v1/stats/top/clients", { signal, params: { query: { limit } } }),
+      api.GET("/api/v1/stats/top/clients", { signal, params: { query: { ...range, limit } } }),
   });

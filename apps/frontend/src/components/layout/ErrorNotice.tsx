@@ -27,26 +27,21 @@ const CloseButton = () => {
 export const ErrorNotice = () => {
   const { open, shown, onTransitionEnd } = useFadingError();
 
+  if (!shown) return null;
+
   return (
     <div
       className={cn(
-        "grid transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-opacity",
-        open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+        "absolute inset-x-0 top-full mt-3 flex items-center gap-2 rounded-md border border-destructive bg-popover px-4 py-3 text-left font-sans text-sm font-semibold text-destructive transition-opacity duration-200 ease-out starting:opacity-0",
+        !open && "opacity-0",
       )}
+      role="alert"
+      inert={!open}
       onTransitionEnd={onTransitionEnd}
     >
-      <div className="overflow-hidden" inert={!open}>
-        {shown && (
-          <div
-            role="alert"
-            className="flex items-center gap-2 py-4 text-left text-sm font-semibold text-destructive"
-          >
-            <TriangleAlert className="size-4 shrink-0" />
-            <p className="flex-1">{shown}</p>
-            <CloseButton />
-          </div>
-        )}
-      </div>
+      <TriangleAlert className="size-4 shrink-0" />
+      <p className="min-w-0 flex-1 wrap-break-word">{shown}</p>
+      <CloseButton />
     </div>
   );
 };

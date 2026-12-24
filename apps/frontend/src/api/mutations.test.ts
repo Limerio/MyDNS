@@ -35,7 +35,15 @@ test("renaming a device refreshes both the list and its own page", async () => {
 
 test("purging the log refreshes every page already visited", async () => {
   respond(200, { items: [] });
-  const pages = [1, 2].map((page) => queryLogQuery({ page, domain: "", action: "" }));
+  const pages = [1, 2].map((page) =>
+    queryLogQuery({
+      page,
+      domain: "",
+      action: "",
+      clientIp: "",
+      order: { sort: "timestamp", direction: "desc" },
+    }),
+  );
   for (const page of pages) await client.query(page);
   await new MutationObserver(client, purgeQueryLogMutation).mutate();
   expect(pages.map((page) => client.getQueryState(page.queryKey)?.isInvalidated)).toEqual([

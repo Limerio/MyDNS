@@ -6,6 +6,7 @@ const dateFormatter = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "short",
   timeStyle: "medium",
 });
+const dayFormatter = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long" });
 const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
 
 export const formatNumber = (n: number): string => numberFormatter.format(n);
@@ -23,6 +24,8 @@ export const splitSourceUrl = (url: string): { folder: string; file: string } =>
 };
 
 export const formatDate = (iso: string): string => dateFormatter.format(new Date(iso));
+
+export const formatDay = (iso: string): string => dayFormatter.format(new Date(iso));
 
 export const formatTime = (iso: string): string => timeFormatter.format(new Date(iso));
 

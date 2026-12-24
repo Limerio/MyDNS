@@ -137,7 +137,10 @@ export default defineConfig({
       },
     },
     {
-      files: ["apps/frontend/src/routes/_app/requetes.tsx"],
+      files: [
+        "apps/frontend/src/routes/_app/requetes.tsx",
+        "apps/frontend/src/components/blocklists/SourceList.tsx",
+      ],
       rules: {
         "react/incompatible-library": "off",
       },

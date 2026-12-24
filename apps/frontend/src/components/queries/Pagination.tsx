@@ -13,11 +13,10 @@ export const Pagination = ({ page, totalPages, onChange }: PaginationProps) => {
         Précédent
       </Button>
       <span className="min-w-24 text-sm text-muted-foreground">
-        Page {page} / {totalPages ?? "–"}
+        Page {page} / {totalPages === undefined ? "–" : Math.max(1, totalPages)}
       </span>
       <Button
         variant="outline"
-
         disabled={page >= (totalPages ?? 1)}
         onClick={() => onChange(page + 1)}
       >

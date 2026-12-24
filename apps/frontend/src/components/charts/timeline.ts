@@ -6,6 +6,7 @@ import { REVEAL_MS, easeOut } from "@/lib/motion";
 import { formatNumber } from "@/lib/utils";
 
 const DAY_MS = 86_400_000;
+const LONGEST_HOURLY_MS = 8 * DAY_MS;
 
 export const SERIES = [
   { field: "total", name: "Total", color: "var(--violet-control)" },
@@ -20,6 +21,40 @@ export interface TimelineRow {
   position: number;
 }
 
+const duration = (timeline: TimelinePoint[]): number => {
+  const first = timeline.at(0);
+  const last = timeline.at(-1);
+  return first && last ? new Date(last.hour).getTime() - new Date(first.hour).getTime() : 0;
+};
+
+const startOfDay = (hour: string): string => {
+  const day = new Date(hour);
+  day.setHours(0, 0, 0, 0);
+  return day.toISOString();
+};
+
+export const groupLongPeriodByDay = (timeline: TimelinePoint[]): TimelinePoint[] => {
+  if (duration(timeline) <= LONGEST_HOURLY_MS) return timeline;
+  const days = new Map<string, TimelinePoint>();
+  for (const { hour, total, blocked } of timeline) {
+    const day = startOfDay(hour);
+    const sum = days.get(day);
+    days.set(day, {
+      hour: day,
+      total: total + (sum?.total ?? 0),
+      blocked: blocked + (sum?.blocked ?? 0),
+    });
+  }
+  return [...days.values()];
+};
+
+const labelFormat = (timeline: TimelinePoint[]): Intl.DateTimeFormatOptions => {
+  const daily = timeline.length > 1 && timeline.every(({ hour }) => hour === startOfDay(hour));
+  if (daily) return { day: "2-digit", month: "2-digit" };
+  if (duration(timeline) > DAY_MS) return { day: "2-digit", hour: "2-digit" };
+  return { hour: "2-digit", minute: "2-digit" };
+};
+
 export const toRows = (timeline: TimelinePoint[]): TimelineRow[] =>
   timeline.flatMap((point, index) =>
     SERIES.map(({ field, name, color }) => ({
@@ -32,14 +67,7 @@ export const toRows = (timeline: TimelinePoint[]): TimelineRow[] =>
   );
 
 const hourFormatter = (timeline: TimelinePoint[]): ((hour: string) => string) => {
-  const first = timeline.at(0);
-  const last = timeline.at(-1);
-  const severalDays =
-    first && last && new Date(last.hour).getTime() - new Date(first.hour).getTime() > DAY_MS;
-  const format = new Intl.DateTimeFormat(
-    "fr-FR",
-    severalDays ? { day: "2-digit", hour: "2-digit" } : { hour: "2-digit", minute: "2-digit" },
-  );
+  const format = new Intl.DateTimeFormat("fr-FR", labelFormat(timeline));
   return (hour) => format.format(new Date(hour));
 };
 

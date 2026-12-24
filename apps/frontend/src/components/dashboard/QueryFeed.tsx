@@ -1,5 +1,7 @@
+import { Radio, Unplug } from "lucide-react";
 import { useLiveStore } from "@/stores/live";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { formatDate, formatTime } from "@/lib/utils";
 
@@ -16,13 +18,14 @@ export const QueryFeed = () => {
       </CardHeader>
       <CardContent>
         <div className="h-80 divide-y divide-border/60 overflow-y-auto text-sm">
-          {queries.length === 0 && (
-            <p className="text-muted-foreground">
-              {connected
-                ? "En attente de requêtes. Elles s'affichent ici dès qu'un appareil utilise MyDNS comme serveur DNS."
-                : "Connexion au flux en direct…"}
-            </p>
-          )}
+          {queries.length === 0 &&
+            (connected ? (
+              <Empty icon={Radio} title="En attente de requêtes" className="h-full">
+                Elles s'affichent ici dès qu'un appareil utilise MyDNS comme serveur DNS.
+              </Empty>
+            ) : (
+              <Empty icon={Unplug} title="Connexion au flux en direct…" className="h-full" />
+            ))}
           {queries.map((q) => (
             <div
               key={q.id}

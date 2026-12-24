@@ -3,11 +3,12 @@ import { useState } from "react";
 import type { Device } from "@mydns/shared";
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Eye, Pencil } from "lucide-react";
+import { Eye, MonitorSmartphone, Pencil } from "lucide-react";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { devicesQuery, updateDeviceMutation } from "@/api/devices";
 import { aliasSchema } from "@/lib/schemas";
@@ -32,7 +33,7 @@ const AliasForm = ({ device, onSave }: AliasFormProps) => {
     <form.AppForm>
       <form.Form id={ALIAS_FORM_ID}>
         <form.AppField name="alias">
-          {(field) => <field.TextField label="Alias" hideLabel className="w-40" />}
+          {(field) => <field.TextField label="Alias" hideLabel maxLength={100} className="w-40" />}
         </form.AppField>
       </form.Form>
     </form.AppForm>
@@ -64,8 +65,17 @@ const DevicesPage = () => {
         <CardHeader>
           <CardTitle>Clients DNS</CardTitle>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
-          <table className="w-full min-w-[840px] table-fixed text-sm">
+        <CardContent className="min-h-74.5 overflow-x-auto">
+          {devices?.length === 0 && (
+            <Empty icon={MonitorSmartphone} title="Aucun appareil détecté" className="h-68.5">
+              Configurez MyDNS comme serveur DNS sur votre box ou sur un appareil. Il s'affiche ici
+              dès sa première requête.
+            </Empty>
+          )}
+          <table
+            hidden={devices?.length === 0}
+            className="w-full min-w-[840px] table-fixed text-sm"
+          >
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="pb-2 w-36 pr-4">IP</th>

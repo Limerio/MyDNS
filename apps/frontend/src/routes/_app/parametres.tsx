@@ -3,7 +3,7 @@ import type { SettingsPatch } from "@mydns/shared";
 import { revalidateLogic } from "@tanstack/react-form";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { KeyRound, RefreshCw } from "lucide-react";
 import { OptionSelect } from "@/components/OptionSelect";
 import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,6 @@ import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { changePasswordMutation } from "@/api/auth";
 import {
   flushCacheMutation,
@@ -139,7 +138,10 @@ const SettingsPage = () => {
                     />
                   )}
                 </settingsForm.AppField>
-                <settingsForm.SubmitButton disabled={!settings || saveSettings.isPending}>
+                <settingsForm.SubmitButton
+                  className="mt-1"
+                  disabled={!settings || saveSettings.isPending}
+                >
                   <ConfirmLabel
                     succeededAt={saveSettings.isSuccess ? saveSettings.submittedAt : 0}
                     done="Enregistré"
@@ -152,72 +154,83 @@ const SettingsPage = () => {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Système</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <SystemRow label="Version">{system?.version ?? "—"}</SystemRow>
-            <SystemRow label="Uptime">{system ? formatUptime(system.uptime) : "—"}</SystemRow>
-            <SystemRow label="Mémoire RSS">
-              {system ? formatBytes(system.memoryUsage.rss) : "—"}
-            </SystemRow>
-            <SystemRow label="Cache DNS">
-              {system ? `${system.cache.size} / ${system.cache.maxEntries}` : "—"}
-            </SystemRow>
-            <SystemRow label="Requêtes totales">{system?.dns.queriesTotal ?? "—"}</SystemRow>
-            <Separator />
-            <Button
-              variant="outline"
-              onClick={() => flushCache.mutate()}
-              disabled={flushCache.isPending}
-            >
-              <ConfirmLabel
-                succeededAt={flushCache.isSuccess ? flushCache.submittedAt : 0}
-                done="Cache vidé"
-              >
-                <RefreshCw className="size-4" /> Vider le cache DNS
-              </ConfirmLabel>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+        <div className="flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Sécurité</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <passwordForm.AppForm>
+                <passwordForm.Form className="space-y-4">
+                  <div className="grid gap-4 xl:grid-cols-2">
+                    <passwordForm.AppField name="currentPassword">
+                      {(field) => (
+                        <field.PasswordField
+                          label="Mot de passe actuel"
+                          autoComplete="current-password"
+                        />
+                      )}
+                    </passwordForm.AppField>
+                    <passwordForm.AppField name="newPassword">
+                      {(field) => (
+                        <field.PasswordField
+                          label="Nouveau mot de passe"
+                          autoComplete="new-password"
+                        />
+                      )}
+                    </passwordForm.AppField>
+                  </div>
+                  <passwordForm.SubmitButton
+                    className="mt-2"
+                    variant="outline"
+                    disabled={changePassword.isPending}
+                  >
+                    <ConfirmLabel
+                      succeededAt={changePassword.isSuccess ? changePassword.submittedAt : 0}
+                      done="Mot de passe mis à jour"
+                    >
+                      <KeyRound className="size-4" /> Changer le mot de passe
+                    </ConfirmLabel>
+                  </passwordForm.SubmitButton>
+                </passwordForm.Form>
+              </passwordForm.AppForm>
+              <output className="sr-only">
+                {changePassword.isSuccess && "Mot de passe mis à jour"}
+              </output>
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Sécurité</CardTitle>
-        </CardHeader>
-        <CardContent className="max-w-md">
-          <passwordForm.AppForm>
-            <passwordForm.Form className="space-y-4">
-              <passwordForm.AppField name="currentPassword">
-                {(field) => (
-                  <field.PasswordField
-                    label="Mot de passe actuel"
-                    autoComplete="current-password"
-                  />
-                )}
-              </passwordForm.AppField>
-              <passwordForm.AppField name="newPassword">
-                {(field) => (
-                  <field.PasswordField label="Nouveau mot de passe" autoComplete="new-password" />
-                )}
-              </passwordForm.AppField>
-              <passwordForm.SubmitButton variant="outline" disabled={changePassword.isPending}>
+          <Card className="flex-1">
+            <CardHeader className="flex-row items-center justify-between gap-4">
+              <CardTitle>Système</CardTitle>
+              <Button
+                variant="outline"
+                className="-my-1.5"
+                onClick={() => flushCache.mutate()}
+                disabled={flushCache.isPending}
+              >
                 <ConfirmLabel
-                  succeededAt={changePassword.isSuccess ? changePassword.submittedAt : 0}
-                  done="Mot de passe mis à jour"
+                  succeededAt={flushCache.isSuccess ? flushCache.submittedAt : 0}
+                  done="Cache vidé"
                 >
-                  Changer le mot de passe
+                  <RefreshCw className="size-4" /> Vider le cache DNS
                 </ConfirmLabel>
-              </passwordForm.SubmitButton>
-            </passwordForm.Form>
-          </passwordForm.AppForm>
-          <output className="sr-only">
-            {changePassword.isSuccess && "Mot de passe mis à jour"}
-          </output>
-        </CardContent>
-      </Card>
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-3 text-sm">
+              <SystemRow label="Version">{system?.version ?? "—"}</SystemRow>
+              <SystemRow label="Uptime">{system ? formatUptime(system.uptime) : "—"}</SystemRow>
+              <SystemRow label="Mémoire RSS">
+                {system ? formatBytes(system.memoryUsage.rss) : "—"}
+              </SystemRow>
+              <SystemRow label="Cache DNS">
+                {system ? `${system.cache.size} / ${system.cache.maxEntries}` : "—"}
+              </SystemRow>
+              <SystemRow label="Requêtes totales">{system?.dns.queriesTotal ?? "—"}</SystemRow>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 };

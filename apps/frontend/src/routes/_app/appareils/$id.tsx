@@ -1,10 +1,11 @@
 import { useRef, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Empty } from "@/components/ui/empty";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { ActionBadge } from "@/components/queries/ActionBadge";
 import { Pagination } from "@/components/queries/Pagination";
@@ -96,15 +97,13 @@ const DeviceDetailPage = () => {
                     <td className="py-2">{q.responseTimeMs} ms</td>
                   </tr>
                 ))}
-                {queries?.items.length === 0 && (
-                  <tr>
-                    <td colSpan={4} className="py-4 text-muted-foreground">
-                      Aucune requête
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
+            {queries?.items.length === 0 && (
+              <Empty icon={List} title="Aucune requête" className="h-100">
+                Les requêtes de cet appareil ont été purgées ou ne sont plus conservées.
+              </Empty>
+            )}
             {!queries && <SkeletonRows count={12} className="h-[43px] border-b border-border/60" />}
           </div>
           <Pagination page={page} totalPages={queries?.totalPages} onChange={setPage} />

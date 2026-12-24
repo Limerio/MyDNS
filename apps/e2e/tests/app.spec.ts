@@ -100,7 +100,7 @@ test("a blocklist can be added, synced, disabled and deleted", async ({ page }) 
   expect(await mydns.resolve("www.casino.example")).toBe("192.0.2.1");
 
   await page.getByRole("button", { name: "Synchroniser tout" }).click();
-  await expect(page.getByText(/^3 entrées/)).toBeVisible();
+  await expect(page.getByText(/^domains · 1 entrée/)).toBeVisible();
   expect(await mydns.resolve("www.casino.example")).toBe("0.0.0.0");
 
   await expect(page.getByRole("switch")).toHaveCount(2);

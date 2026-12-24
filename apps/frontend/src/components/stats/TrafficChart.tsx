@@ -4,6 +4,7 @@ import type { TimelinePoint } from "@mydns/shared";
 import { TimelineChart } from "@/components/charts/TimelineChart";
 import {
   countScale,
+  groupLongPeriodByDay,
   hourAxis,
   hoverByHour,
   revealAfter,
@@ -34,5 +35,5 @@ const defineTraffic = (timeline: TimelinePoint[]) =>
   });
 
 export const TrafficChart = ({ timeline }: { timeline: TimelinePoint[] }) => (
-  <TimelineChart definition={defineTraffic(timeline)} height={320} />
+  <TimelineChart definition={defineTraffic(groupLongPeriodByDay(timeline))} height={320} />
 );

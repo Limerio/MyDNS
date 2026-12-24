@@ -5,10 +5,24 @@ type Theme = "dark" | "light";
 
 interface ThemeContextValue {
   theme: Theme;
-  toggle: () => void;
+  toggle: (source: Element) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
+
+const revealFrom = (source: Element) => {
+  const box = source.getBoundingClientRect();
+  const x = box.left + box.width / 2;
+  const y = box.top + box.height / 2;
+  const radius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y),
+  );
+  const { style } = document.documentElement;
+  style.setProperty("--reveal-x", `${x}px`);
+  style.setProperty("--reveal-y", `${y}px`);
+  style.setProperty("--reveal-radius", `${radius}px`);
+};
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [theme, setTheme] = useState<Theme>(() => {
@@ -25,7 +39,8 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     <ThemeContext.Provider
       value={{
         theme,
-        toggle: () => {
+        toggle: (source) => {
+          revealFrom(source);
           const flip = () => flushSync(() => setTheme((t) => (t === "dark" ? "light" : "dark")));
           if ("startViewTransition" in document) document.startViewTransition(flip);
           else flip();

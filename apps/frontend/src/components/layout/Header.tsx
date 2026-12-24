@@ -17,7 +17,7 @@ export const Header = () => {
         <span className="text-xl font-bold tracking-[-0.02em] text-bright sm:text-2xl">MyDNS</span>
       </div>
       <div className="flex items-center gap-2">
-        <Badge variant={connected ? "live" : "outline"}>
+        <Badge variant={connected ? "live" : "outline"} className="select-none">
           <span className="size-1.5 rounded-full bg-current" />
           <span className="max-[22.5rem]:sr-only">
             <SwapText
@@ -26,7 +26,12 @@ export const Header = () => {
             />
           </span>
         </Badge>
-        <Button variant="ghost" size="icon" onClick={toggle} aria-label="Changer de thème">
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={(event) => toggle(event.currentTarget)}
+          aria-label="Changer de thème"
+        >
           {theme === "dark" ? <Sun /> : <Moon />}
         </Button>
       </div>

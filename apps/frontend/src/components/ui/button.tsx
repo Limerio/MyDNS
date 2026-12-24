@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "focus-ring inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-sm font-bold whitespace-nowrap transition-[background-color,border-color,box-shadow,scale] duration-160 ease-out motion-safe:enabled:hover:scale-[1.03] motion-safe:enabled:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-45 pointer-coarse:h-11 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
+  "focus-ring inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-md border border-transparent px-4 text-sm font-bold whitespace-nowrap transition-[background-color,border-color,box-shadow,scale] duration-160 ease-out disabled:cursor-not-allowed disabled:opacity-45 pointer-coarse:h-11 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -15,8 +15,8 @@ const buttonVariants = cva(
         ghost: "text-bright hover:bg-muted",
       },
       size: {
-        default: "",
-        icon: "size-8 rounded-sm px-0 text-foreground pointer-coarse:size-11 motion-safe:hover:scale-[1.06]",
+        default: "motion-safe:enabled:hover:scale-[1.03] motion-safe:enabled:active:scale-[0.97]",
+        icon: "size-8 rounded-sm px-0 text-foreground pointer-coarse:size-11",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

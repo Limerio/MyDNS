@@ -44,7 +44,7 @@ export const TimelineChart = ({ definition, height }: TimelineChartProps) => (
       measureText={measureOnceForAllFonts}
       definition={definition}
       height={height - LEGEND_HEIGHT}
-      ariaLabel="Requêtes DNS par heure, total et bloquées"
+      ariaLabel="Requêtes DNS, total et bloquées"
       className="motion-reduce:animate-in motion-reduce:fade-in"
     />
   </>

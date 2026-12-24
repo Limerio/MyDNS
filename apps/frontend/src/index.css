@@ -184,6 +184,19 @@
   }
 }
 
+/* A page as tall as the screen under the navbar: one of its cards scrolls, not the page. */
+@utility page-fit {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 1.5rem;
+  @variant md {
+    height: calc(100dvh - 6.5rem);
+    min-height: 30rem;
+    margin-bottom: -2rem;
+  }
+}
+
 /* An event surface: top-left and bottom-right corners cut on the diagonal, border included. */
 @utility event-surface {
   isolation: isolate;
@@ -247,4 +260,33 @@
 ::view-transition-new(root) {
   animation-duration: 250ms;
   animation-timing-function: ease;
+}
+
+/* The new theme spreads from its button like the halo of a star, with a soft edge. */
+@property --reveal {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation: none;
+  }
+  ::view-transition-new(root) {
+    --reveal-edge: 120px;
+    mix-blend-mode: normal;
+    mask-image: radial-gradient(
+      circle at var(--reveal-x) var(--reveal-y),
+      #000 calc(var(--reveal) - var(--reveal-edge)),
+      transparent var(--reveal)
+    );
+    animation: theme-reveal 600ms cubic-bezier(0.45, 0, 0.25, 1) both;
+  }
+}
+
+@keyframes theme-reveal {
+  to {
+    --reveal: calc(var(--reveal-radius) + var(--reveal-edge));
+  }
 }
