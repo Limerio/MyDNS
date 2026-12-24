@@ -306,9 +306,19 @@ pub struct NewQueryLog {
     pub domain: String,
     pub qtype: u16,
     pub action: QueryAction,
-    pub block_reason: Option<&'static str>,
+    pub block_reason: Option<String>,
     pub response_time_ms: i64,
     pub upstream: Option<String>,
+}
+
+/// Consecutive queries of a journal, from position `start` up to `end`.
+#[derive(Clone, Debug, Default)]
+pub struct LogBatch {
+    pub journal: i64,
+    pub start: i64,
+    pub end: i64,
+    pub logs: Vec<NewQueryLog>,
+    pub devices: Vec<DeviceActivity>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

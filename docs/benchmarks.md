@@ -27,12 +27,32 @@ The Node backend has since been removed, so its columns are a historical record:
 
 Rust with MongoDB instead of SQLite performs about the same: 16 MB idle, 23 MB at most, 469,089 cached queries per second.
 
+## Logging every query
+
+Measured on 2026-12-24 on the same laptop, one full run of each version on an idle machine. "Before" is commit ba12a56, "after" adds the journal of [ADR 4](adr/0004-every-answered-query-reaches-the-log.md). The table above predates it.
+
+|                                             |                Before |                 After |
+| ------------------------------------------- | --------------------: | --------------------: |
+| Stored after flat-out load, of all answered |      18,363,491 (53%) |     34,865,660 (100%) |
+| Cached / blocked / forwarded, 4 cores       |  533K / 534K / 315K/s |  550K / 556K / 323K/s |
+| The same with the batched client            | 896K / 1.00M / 231K/s | 931K / 1.03M / 240K/s |
+| The same on 1 core                          |  380K / 406K / 176K/s |  348K / 341K / 165K/s |
+| p99 at 100 queries/s, cached / blocked      |       326 µs / 302 µs |       364 µs / 451 µs |
+| Memory, idle / highest                      |            21 / 38 MB |            22 / 49 MB |
+| Written to disk, 1,000 queries/s for 1 min  |                 35 MB |                 33 MB |
+| Time to store the backlog afterwards        |                     - |                  22 s |
+| Journal / all data on disk, highest         |          0 / 3,200 MB |        673 / 6,028 MB |
+
+Two other runs of the new version, on a busy machine, also stored every query (32.2 and 32.0 million) but with lower and irregular speeds.
+
+With batched cached queries for two minutes without a break, the 1 GB journal was full after about 45 seconds. DNS then slowed down to what SQLite stores, 140,000 to 410,000 queries per second, and all 63.4 million queries were stored 43 seconds after the end.
+
 ## What limits each number
 
 - **Node with the default lists** compares every query that is not blocked with all 217,600 wildcard entries of OISD Big. That is a flaw of the algorithm, not of Node. The columns without wildcards show the difference that remains between the runtimes.
 - **Node's cached answers carry the wrong transaction ID**: 2,694 of 2,697 in the flat-out test. DNS clients ignore such answers. The load generator counts them as answered, so these figures flatter Node.
 - **Rust flat out on 4 cores** used about 2 of them. The load generator was the limit, so the real ceiling is higher. Limited to one core it still answered 360,000 to 390,000 cached queries per second.
-- **The query log cannot follow at these rates.** Rust kept about half of the 18 million rows and logged a warning for the others. DNS answers are never delayed for the log. Node lost none, at a far lower rate. In a worker test 3,000 queued queries are all written.
+- **SQLite cannot follow at these rates**, so the backlog waits in a journal on disk. Before that, Rust kept about half of the rows.
 
 - **Runs vary with the machine.** The Rust columns come from a second run, after the memory fix below. One attempt with the default lists was 1.7 times slower on every workload (306,032 cached queries per second). Repeating it with the same binary gave the figures above, which match the first run.
 

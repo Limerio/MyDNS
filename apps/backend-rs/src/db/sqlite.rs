@@ -51,6 +51,11 @@ impl SqliteStorage {
                 "log order",
                 include_str!("../../migrations/sqlite/0002_log_order.sql"),
             ),
+            (
+                3,
+                "log journals",
+                include_str!("../../migrations/sqlite/0003_log_journals.sql"),
+            ),
         ])
         .run(&pool)
         .await
@@ -65,5 +70,7 @@ impl_sql_storage!(
     SqliteRow,
     regex = "REGEXP",
     greatest = "MAX",
-    least = "MIN"
+    least = "MIN",
+    reusable_space =
+        "SELECT freelist_count * page_size FROM pragma_freelist_count, pragma_page_size"
 );

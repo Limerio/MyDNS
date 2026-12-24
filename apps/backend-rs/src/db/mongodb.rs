@@ -5,6 +5,7 @@ use futures_util::TryStreamExt;
 use mongodb::{
     Client, Collection, Database, IndexModel,
     bson::{Bson, DateTime, Document, doc, oid::ObjectId, to_bson},
+    error::ErrorKind,
     options::{ClientOptions, IndexOptions, ReturnDocument},
 };
 use serde::de::DeserializeOwned;
@@ -12,14 +13,15 @@ use serde::de::DeserializeOwned;
 use super::{Result, Storage, StorageError};
 use crate::model::{
     BlocklistSource, BlocklistSourcePatch, ClientCount, Device, DeviceActivity, DevicePatch,
-    DomainCount, HourlyStats, LogFilter, LogOrder, LogPage, LogSort, LogTotals, NewBlocklistSource,
-    NewQueryLog, NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings,
+    DomainCount, HourlyStats, LogBatch, LogFilter, LogOrder, LogPage, LogSort, LogTotals,
+    NewBlocklistSource, NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings,
     SettingsPatch, SortDirection, StatsHourly, SyncStatus, TimelinePoint, Timestamp, User,
 };
 
 const DEFAULT_DATABASE: &str = "test";
 const MAX_POOL_SIZE: u32 = 8;
 const TTL_INDEX: &str = "timestamp_1";
+const DUPLICATE_KEY: i32 = 11000;
 
 pub struct MongodbStorage {
     client: Client,
@@ -204,6 +206,52 @@ impl MongodbStorage {
         .map(|row| Ok((text(row, "_id")?, integer(row, "count")?)))
         .collect()
     }
+
+    async fn record_devices(&self, activity: &[DeviceActivity]) -> Result<()> {
+        let devices = self.collection("devices");
+        for seen in activity {
+            devices
+                .update_one(
+                    doc! { "ip": &seen.ip },
+                    doc! {
+                        "$set": { "lastSeen": date(seen.last_seen) },
+                        "$setOnInsert": {
+                            "mac": null,
+                            "hostname": null,
+                            "alias": null,
+                            "firstSeen": date(seen.first_seen),
+                            "tags": [],
+                        },
+                        "$inc": { "queryCount": seen.queries, "blockedCount": seen.blocked },
+                    },
+                )
+                .upsert(true)
+                .await
+                .map_err(StorageError::new)?;
+        }
+        Ok(())
+    }
+}
+
+/// Every log takes at least one byte of journal, so ids of two batches never
+/// overlap. The first four bytes are the time, as in ids that MongoDB creates.
+fn log_id(batch: &LogBatch, index: usize, timestamp: Timestamp) -> ObjectId {
+    let mut id = [0; 12];
+    id[..4].copy_from_slice(&((timestamp.as_millis() / 1000) as u32).to_be_bytes());
+    id[4..8].copy_from_slice(&(batch.journal as u32).to_be_bytes());
+    id[8..].copy_from_slice(&((batch.start + index as i64) as u32).to_be_bytes());
+    ObjectId::from_bytes(id)
+}
+
+fn only_duplicates(error: &mongodb::error::Error) -> bool {
+    let ErrorKind::InsertMany(failure) = &*error.kind else {
+        return false;
+    };
+    failure.write_concern_error.is_none()
+        && failure
+            .write_errors
+            .as_ref()
+            .is_some_and(|errors| errors.iter().all(|error| error.code == DUPLICATE_KEY))
 }
 
 fn missing(field: &str) -> StorageError {
@@ -642,12 +690,26 @@ impl Storage for MongodbStorage {
         self.delete_by_id("rules", id).await
     }
 
-    async fn insert_query_logs(&self, logs: &[NewQueryLog]) -> Result<()> {
-        if logs.is_empty() {
-            return Ok(());
+    async fn log_position(&self, journal: i64) -> Result<i64> {
+        let found = self
+            .collection("log_journals")
+            .find_one(doc! { "_id": journal })
+            .await
+            .map_err(StorageError::new)?;
+        found.map_or(Ok(0), |journal| integer(&journal, "position"))
+    }
+
+    /// A standalone server has no transactions. Every log therefore gets an id
+    /// made from its place in the journal, and the position is written last. A
+    /// retry can count a device twice, but never adds a log twice.
+    async fn store_logs(&self, batch: &LogBatch) -> Result<i64> {
+        let stored = self.log_position(batch.journal).await?;
+        if stored > batch.start {
+            return Ok(stored);
         }
-        let documents = logs.iter().map(|log| {
+        let documents = batch.logs.iter().enumerate().map(|(index, log)| {
             doc! {
+                "_id": log_id(batch, index, log.timestamp),
                 "timestamp": date(log.timestamp),
                 "clientIp": &log.client_ip,
                 "clientMac": null,
@@ -655,17 +717,33 @@ impl Storage for MongodbStorage {
                 "domain": &log.domain,
                 "qtype": i32::from(log.qtype),
                 "action": log.action.as_str(),
-                "blockReason": log.block_reason,
+                "blockReason": &log.block_reason,
                 "responseTimeMs": log.response_time_ms,
                 "upstream": &log.upstream,
             }
         });
-        self.collection("query_logs")
-            .insert_many(documents)
-            .ordered(false)
+        if !batch.logs.is_empty() {
+            let inserted = self
+                .collection("query_logs")
+                .insert_many(documents)
+                .ordered(false)
+                .await;
+            if let Err(error) = inserted
+                && !only_duplicates(&error)
+            {
+                return Err(StorageError::new(error));
+            }
+        }
+        self.record_devices(&batch.devices).await?;
+        self.collection("log_journals")
+            .update_one(
+                doc! { "_id": batch.journal },
+                doc! { "$set": { "position": batch.end } },
+            )
+            .upsert(true)
             .await
             .map_err(StorageError::new)?;
-        Ok(())
+        Ok(batch.end)
     }
 
     async fn query_logs(
@@ -694,6 +772,10 @@ impl Storage for MongodbStorage {
             .await
     }
 
+    async fn reusable_space(&self) -> Result<i64> {
+        Ok(0)
+    }
+
     async fn delete_query_logs(&self) -> Result<u64> {
         let result = self
             .collection("query_logs")
@@ -713,31 +795,6 @@ impl Storage for MongodbStorage {
             .await
             .map_err(StorageError::new)?;
         Ok(result.deleted_count)
-    }
-
-    async fn record_devices(&self, activity: &[DeviceActivity]) -> Result<()> {
-        let devices = self.collection("devices");
-        for seen in activity {
-            devices
-                .update_one(
-                    doc! { "ip": &seen.ip },
-                    doc! {
-                        "$set": { "lastSeen": date(seen.last_seen) },
-                        "$setOnInsert": {
-                            "mac": null,
-                            "hostname": null,
-                            "alias": null,
-                            "firstSeen": date(seen.first_seen),
-                            "tags": [],
-                        },
-                        "$inc": { "queryCount": seen.queries, "blockedCount": seen.blocked },
-                    },
-                )
-                .upsert(true)
-                .await
-                .map_err(StorageError::new)?;
-        }
-        Ok(())
     }
 
     async fn sync_devices_from_logs(&self) -> Result<u64> {

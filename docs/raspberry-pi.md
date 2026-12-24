@@ -53,7 +53,7 @@ dig @127.0.0.1 example.com
 dig @127.0.0.1 +tcp doubleclick.net    # 0.0.0.0 une fois les listes téléchargées
 ```
 
-Le service tourne sans compte root et garde ses données dans `/var/lib/mydns`. Pour mettre à jour, remplacer le binaire et `www`, puis `sudo systemctl restart mydns`.
+Le service tourne sans compte root et garde ses données dans `/var/lib/mydns`. Le dossier `query-logs` contient les requêtes en attente d'écriture dans la base (1 Go au plus) : ne pas le supprimer. Si le disque est presque plein, le DNS continue mais les nouvelles requêtes ne sont plus journalisées, avec une erreur dans les logs. Pour mettre à jour, remplacer le binaire et `www`, puis `sudo systemctl restart mydns`.
 
 Si le port 53 est déjà pris, `sudo ss -lunp 'sport = :53'` montre par quoi.
 

@@ -21,11 +21,18 @@ impl PostgresStorage {
             .connect(url)
             .await
             .map_err(StorageError::new)?;
-        migrator(&[(
-            1,
-            "init",
-            include_str!("../../migrations/postgres/0001_init.sql"),
-        )])
+        migrator(&[
+            (
+                1,
+                "init",
+                include_str!("../../migrations/postgres/0001_init.sql"),
+            ),
+            (
+                2,
+                "log journals",
+                include_str!("../../migrations/postgres/0002_log_journals.sql"),
+            ),
+        ])
         .run(&pool)
         .await
         .map_err(StorageError::new)?;
@@ -39,5 +46,6 @@ impl_sql_storage!(
     PgRow,
     regex = "~",
     greatest = "GREATEST",
-    least = "LEAST"
+    least = "LEAST",
+    reusable_space = "SELECT 0::BIGINT"
 );

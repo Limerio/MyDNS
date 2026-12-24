@@ -58,7 +58,7 @@ Installation sur un Raspberry Pi, avec Docker ou systemd : [docs/raspberry-pi.md
 
 - Moteur DNS en mémoire (blocklists, cache, filtrage)
 - API REST + WebSocket temps réel
-- Logs DNS écrits par lots, sans ralentir les réponses
+- Journal de chaque requête DNS, d'abord sur disque puis en base par lots, sans perte en cas de surcharge
 - SPA React servie par le même processus
 
 Décisions d'architecture : [docs/adr](docs/adr). Performances : [docs/benchmarks.md](docs/benchmarks.md).

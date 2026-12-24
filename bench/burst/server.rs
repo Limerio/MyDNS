@@ -1,9 +1,20 @@
 use mydns::{
-    dns::{Engine, Server},
+    dns::{Engine, QueryEvent, QuerySink, Server},
     filter::{Filter, IndexBuilder},
     model::{Settings, Timestamp},
 };
-use std::sync::Arc;
+use std::{
+    sync::Arc,
+    task::{Context, Poll},
+};
+
+struct Discard;
+
+impl QuerySink for Discard {
+    fn poll_record(&self, _: &QueryEvent, _: &mut Context<'_>) -> Poll<()> {
+        Poll::Ready(())
+    }
+}
 
 #[tokio::main]
 async fn main() {
@@ -16,13 +27,11 @@ async fn main() {
     let mut settings = Settings::defaults(Timestamp::now());
     settings.upstreams = vec!["127.0.0.1:35463".into()];
     settings.rate_limit_per_ip = 100000000;
-    let (tx, mut rx) = tokio::sync::mpsc::channel(8192);
     let engine = Arc::new(Engine::new(
         settings,
         Box::new(move |name| filter.check(name).reason),
-        tx,
+        Arc::new(Discard),
     ));
-    tokio::spawn(async move { while rx.recv().await.is_some() {} });
     let server = Server::bind("127.0.0.1:35464".parse().unwrap())
         .await
         .unwrap();

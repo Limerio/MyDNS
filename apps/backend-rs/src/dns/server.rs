@@ -91,7 +91,10 @@ async fn serve_udp(socket: Arc<UdpSocket>, engine: Arc<Engine>) {
             }
         };
         let client = peer.ip().to_canonical();
-        match engine.answer(&packet[..len], client, Transport::Udp, &mut out) {
+        let answer = engine
+            .answer(&packet[..len], client, Transport::Udp, &mut out)
+            .await;
+        match answer {
             Answer::Ready => {
                 let _ = socket.send_to(&out, peer).await;
             }
@@ -148,7 +151,9 @@ async fn serve_connection(
                 .ok()?
                 .ok()?;
             let mut out = Vec::new();
-            let answer = engine.answer(&packet, client, Transport::Tcp, &mut out);
+            let answer = engine
+                .answer(&packet, client, Transport::Tcp, &mut out)
+                .await;
             if matches!(answer, Answer::Silence) {
                 return None;
             }

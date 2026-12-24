@@ -24,7 +24,11 @@ use tokio::{
 };
 
 mod support;
-use support::{ANSWER, FakeUpstream, addresses, ask_tcp, ask_udp, query, reply, reply_with};
+use support::{
+    ANSWER, FakeUpstream, TestSink, addresses, ask_tcp, ask_udp, query, reply, reply_with,
+};
+
+const EVENTS: usize = 1024;
 
 struct TestServer {
     engine: Arc<Engine>,
@@ -45,9 +49,10 @@ fn settings(upstreams: &[&FakeUpstream]) -> Settings {
 }
 
 async fn serve(settings: Settings) -> TestServer {
-    let (sender, events) = mpsc::channel(1024);
+    let (sender, events) = mpsc::channel(EVENTS);
     let blocked = |domain: &str| domain.starts_with("ads.").then_some("blocklist");
-    let engine = Arc::new(Engine::new(settings, Box::new(blocked), sender));
+    let sink = Arc::new(TestSink(sender));
+    let engine = Arc::new(Engine::new(settings, Box::new(blocked), sink));
     let server = support::bind_server().await;
     let address = server.address();
     let mut task = JoinSet::new();
@@ -71,6 +76,45 @@ fn upstream_addresses_default_to_port_53() {
     );
     assert_eq!(parse("[::1]:5353").as_deref(), Some("[::1]:5353"));
     assert_eq!(parse("dns.example"), None);
+}
+
+#[tokio::test]
+async fn blocked_only_logging_marks_the_other_queries() {
+    let upstream = FakeUpstream::answering(300).await;
+    let mut server = serve(Settings {
+        log_blocked_only: true,
+        ..settings(&[&upstream])
+    })
+    .await;
+    for (domain, logged) in [
+        ("ads.example", true),
+        ("www.example", false),
+        ("www.example", false),
+    ] {
+        ask_udp(server.address, &query(domain, RecordType::A)).await;
+        assert_eq!(server.events.recv().await.unwrap().logged, logged);
+    }
+}
+
+#[tokio::test]
+async fn no_answer_leaves_before_its_log_has_a_place() {
+    let upstream = FakeUpstream::answering(300).await;
+    let mut server = serve(settings(&[&upstream])).await;
+    let mut waiting = JoinSet::new();
+    for _ in 0..EVENTS {
+        ask_udp(server.address, &query("ads.example", RecordType::A)).await;
+    }
+    for domain in ["ads.example", "www.example"] {
+        let address = server.address;
+        waiting.spawn(async move { ask_udp(address, &query(domain, RecordType::A)).await });
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(waiting.try_join_next().is_none(), "answered without a log");
+
+    for _ in 0..EVENTS + 2 {
+        server.events.recv().await.unwrap();
+    }
+    assert_eq!(waiting.join_all().await.len(), 2);
 }
 
 #[tokio::test]
@@ -464,22 +508,6 @@ async fn malformed_queries_are_refused_and_the_server_keeps_answering() {
     assert_eq!(refused.metadata.response_code, ResponseCode::Refused);
     assert_eq!(refused.metadata.id, valid.metadata.id);
     assert_eq!(ask_udp(server.address, &valid).await.answers.len(), 1);
-}
-
-#[tokio::test]
-async fn a_full_event_queue_does_not_delay_answers() {
-    let upstream = FakeUpstream::answering(300).await;
-    let (sender, _events) = mpsc::channel(1);
-    let engine = Engine::new(settings(&[&upstream]), Box::new(|_| Some("rule")), sender);
-    let engine = Arc::new(engine);
-    let server = support::bind_server().await;
-    let address = server.address();
-    tokio::spawn(server.run(engine.clone(), std::future::pending()));
-
-    for _ in 0..5 {
-        ask_udp(address, &query("example.com", RecordType::A)).await;
-    }
-    assert_eq!(engine.dropped_events(), 4);
 }
 
 #[tokio::test]

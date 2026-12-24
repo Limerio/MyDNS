@@ -1,14 +1,16 @@
 use std::{
+    future::poll_fn,
     net::IpAddr,
     sync::{
         Arc,
         atomic::{AtomicU64, Ordering::Relaxed},
     },
+    task::{Context, Poll},
 };
 
 use arc_swap::ArcSwap;
 use tokio::{
-    sync::{OwnedSemaphorePermit, Semaphore, mpsc},
+    sync::{OwnedSemaphorePermit, Semaphore},
     time::{Duration, Instant},
 };
 
@@ -19,7 +21,7 @@ use super::{
 };
 use crate::{
     limiter::RateLimiter,
-    model::{NewQueryLog, QueryAction, Settings, Timestamp},
+    model::{QueryAction, Settings, Timestamp},
 };
 
 const RATE_PERIOD: Duration = Duration::from_secs(1);
@@ -39,6 +41,9 @@ pub struct QueryEvent {
     pub block_reason: Option<&'static str>,
     pub response_time: Duration,
     pub upstream: Option<Arc<str>>,
+    /// False when the settings keep this query out of the log. It still counts
+    /// for its device.
+    pub logged: bool,
 }
 
 impl QueryEvent {
@@ -47,19 +52,11 @@ impl QueryEvent {
     }
 }
 
-impl From<QueryEvent> for NewQueryLog {
-    fn from(event: QueryEvent) -> Self {
-        Self {
-            timestamp: event.timestamp,
-            client_ip: event.client.to_string(),
-            response_time_ms: event.response_time_ms(),
-            domain: event.domain,
-            qtype: event.qtype,
-            action: event.action,
-            block_reason: event.block_reason,
-            upstream: event.upstream.map(|upstream| upstream.to_string()),
-        }
-    }
+/// Where finished queries go.
+pub trait QuerySink: Send + Sync {
+    /// Takes the event, or returns `Pending` and wakes the task once there is
+    /// room for it.
+    fn poll_record(&self, event: &QueryEvent, context: &mut Context<'_>) -> Poll<()>;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -94,15 +91,14 @@ pub struct Engine {
     refreshes: Arc<Semaphore>,
     limiter: RateLimiter,
     filter: Box<Filter>,
-    events: mpsc::Sender<QueryEvent>,
+    events: Arc<dyn QuerySink>,
     forwards: Arc<Semaphore>,
     queries: AtomicU64,
     blocked: AtomicU64,
-    dropped_events: AtomicU64,
 }
 
 impl Engine {
-    pub fn new(settings: Settings, filter: Box<Filter>, events: mpsc::Sender<QueryEvent>) -> Self {
+    pub fn new(settings: Settings, filter: Box<Filter>, events: Arc<dyn QuerySink>) -> Self {
         Self {
             resolver: ArcSwap::from_pointee(Resolver::new(&settings.upstreams)),
             cache: Arc::new(Cache::new(&settings)),
@@ -114,25 +110,38 @@ impl Engine {
             forwards: Arc::new(Semaphore::new(MAX_FORWARDED)),
             queries: AtomicU64::new(0),
             blocked: AtomicU64::new(0),
-            dropped_events: AtomicU64::new(0),
         }
     }
 
-    pub fn answer(
+    pub async fn answer(
         &self,
         packet: &[u8],
         client: IpAddr,
         transport: Transport,
         out: &mut Vec<u8>,
     ) -> Answer {
+        let (answer, event) = self.decide(packet, client, transport, out);
+        if let Some(event) = event {
+            self.publish(event).await;
+        }
+        answer
+    }
+
+    fn decide(
+        &self,
+        packet: &[u8],
+        client: IpAddr,
+        transport: Transport,
+        out: &mut Vec<u8>,
+    ) -> (Answer, Option<QueryEvent>) {
         let started = Instant::now();
         let query = match Query::parse(packet) {
             Ok(query) => query,
-            Err(Invalid::Ignore) => return Answer::Silence,
+            Err(Invalid::Ignore) => return (Answer::Silence, None),
             Err(Invalid::Refuse) => {
                 self.queries.fetch_add(1, Relaxed);
                 wire::write_refused_header(packet, out);
-                return Answer::Ready;
+                return (Answer::Ready, None);
             }
         };
         self.queries.fetch_add(1, Relaxed);
@@ -142,7 +151,7 @@ impl Engine {
             .allow(client, settings.rate_limit_per_ip as f64)
         {
             query.write_refused(out);
-            return Answer::Ready;
+            return (Answer::Ready, None);
         }
 
         let domain = query.domain();
@@ -155,12 +164,13 @@ impl Engine {
             block_reason,
             response_time: started.elapsed(),
             upstream: None,
+            logged: action == QueryAction::Blocked || !settings.log_blocked_only,
         };
         if let Some(reason) = (self.filter)(&domain) {
             self.blocked.fetch_add(1, Relaxed);
             query.write_blocked(settings.block_response, out);
-            self.publish(event(domain, QueryAction::Blocked, Some(reason)));
-            return Answer::Ready;
+            let event = event(domain, QueryAction::Blocked, Some(reason));
+            return (Answer::Ready, Some(event));
         }
         let lookup = self.cache.get(&query.cache_key(), &query, out);
         if !matches!(lookup, Lookup::Miss) {
@@ -185,21 +195,22 @@ impl Engine {
             if transport == Transport::Udp {
                 query.fit_udp(out);
             }
-            self.publish(event(domain, QueryAction::Cached, None));
-            return Answer::Ready;
+            let event = event(domain, QueryAction::Cached, None);
+            return (Answer::Ready, Some(event));
         }
         let Ok(permit) = self.forwards.clone().try_acquire_owned() else {
             query.write_refused(out);
-            return Answer::Ready;
+            return (Answer::Ready, None);
         };
-        Answer::Forward(Forward {
+        let forward = Forward {
             packet: packet.into(),
             domain,
             client,
             transport,
             started,
             _permit: permit,
-        })
+        };
+        (Answer::Forward(forward), None)
     }
 
     pub async fn forward(&self, forward: Forward) -> Vec<u8> {
@@ -223,7 +234,7 @@ impl Engine {
         if forward.transport == Transport::Udp {
             query.fit_udp(&mut out);
         }
-        self.publish(QueryEvent {
+        let event = QueryEvent {
             timestamp: Timestamp::now(),
             client: forward.client,
             qtype: query.qtype,
@@ -232,14 +243,15 @@ impl Engine {
             block_reason: None,
             response_time: forward.started.elapsed(),
             upstream: Some(resolved.upstream),
-        });
+            logged: !self.settings.load().log_blocked_only,
+        };
+        self.publish(event).await;
         out
     }
 
-    fn publish(&self, event: QueryEvent) {
-        if self.events.try_send(event).is_err() {
-            self.dropped_events.fetch_add(1, Relaxed);
-        }
+    /// Waits for room, so that no answer leaves without its log.
+    async fn publish(&self, event: QueryEvent) {
+        poll_fn(|context| self.events.poll_record(&event, context)).await;
     }
 
     pub fn apply_settings(&self, settings: Settings) {
@@ -281,9 +293,5 @@ impl Engine {
 
     pub fn blocked(&self) -> u64 {
         self.blocked.load(Relaxed)
-    }
-
-    pub fn dropped_events(&self) -> u64 {
-        self.dropped_events.load(Relaxed)
     }
 }

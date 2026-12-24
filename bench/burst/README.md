@@ -12,7 +12,8 @@ python3 bench/burst/run.py old 4 4 old
 The build copies the working tree's backend into a temporary directory, adds
 a benchmark binary, and patches the UDP loop there to allow a synthetic
 control. The base mode uses the real MyDNS DNS engine with 300,000 wildcard
-rules, a high rate limit and a drained event queue. There is no database.
+rules, a high rate limit and a sink that discards events. There is no journal
+and no database, so query logging costs nothing here.
 The control constructs replies from the benchmark naming convention without
 running resolution. Both modes use the same release binary. That binary
 keeps musl's allocator: mimalloc is set in `main.rs`, which it does not use,

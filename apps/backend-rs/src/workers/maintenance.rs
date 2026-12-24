@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{collections::BTreeSet, sync::Arc};
 
 use tokio::time::{Duration, MissedTickBehavior, interval};
 use tracing::{info, warn};
@@ -10,6 +10,8 @@ use crate::{
     model::{HourlyStats, LogTotals, QueryAction, Timestamp},
 };
 
+use super::StoredHours;
+
 const ROLLUP_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const RETENTION_INTERVAL: Duration = Duration::from_secs(60 * 60);
 const TOP_LEN: i64 = 10;
@@ -18,6 +20,7 @@ pub struct Maintenance {
     pub storage: Arc<dyn Storage>,
     pub engine: Arc<Engine>,
     pub live: Arc<LiveBus>,
+    pub stored_hours: Arc<StoredHours>,
 }
 
 impl Maintenance {
@@ -30,24 +33,21 @@ impl Maintenance {
         let mut retention = interval(RETENTION_INTERVAL);
         rollups.set_missed_tick_behavior(MissedTickBehavior::Delay);
         retention.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let mut dropped = 0;
         loop {
             tokio::select! {
-                _ = rollups.tick() => {
-                    self.roll_up().await;
-                    let total = self.engine.dropped_events();
-                    if total > dropped {
-                        warn!(dropped = total - dropped, "event queue full, queries not logged");
-                        dropped = total;
-                    }
-                }
+                _ = rollups.tick() => self.roll_up().await,
                 _ = retention.tick() => self.prune().await,
             }
         }
     }
 
     async fn roll_up(&self) {
-        match roll_up(&*self.storage, Timestamp::now()).await {
+        let hours = self.stored_hours.take();
+        let result = roll_up(&*self.storage, Timestamp::now(), &hours).await;
+        if result.is_err() {
+            self.stored_hours.add(hours);
+        }
+        match result {
             Ok(totals) => self.live.publish(&LiveEvent::StatsTick {
                 total: totals.total,
                 blocked: totals.blocked,
@@ -66,12 +66,22 @@ impl Maintenance {
     }
 }
 
-pub async fn roll_up(storage: &dyn Storage, now: Timestamp) -> Result<LogTotals> {
+/// Computes the current hour, the one before it, and the earlier `hours` that
+/// got logs late, from a backlog.
+pub async fn roll_up(
+    storage: &dyn Storage,
+    now: Timestamp,
+    hours: &BTreeSet<Timestamp>,
+) -> Result<LogTotals> {
     let hour = now.start_of_hour();
     let previous = hour.minus_millis(Timestamp::HOUR_MS);
-    let finished = hourly_stats(storage, previous, hour).await?;
-    if finished.totals.total > 0 {
-        storage.upsert_stats_hourly(&finished).await?;
+    let late = hours.iter().copied().filter(|&late| late < previous);
+    for start in late.chain([previous]) {
+        let end = start.minus_millis(-Timestamp::HOUR_MS);
+        let finished = hourly_stats(storage, start, end).await?;
+        if finished.totals.total > 0 {
+            storage.upsert_stats_hourly(&finished).await?;
+        }
     }
     let current = hourly_stats(storage, hour, hour.onwards().end).await?;
     storage.upsert_stats_hourly(&current).await?;

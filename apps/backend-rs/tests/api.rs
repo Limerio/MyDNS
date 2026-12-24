@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
 mod support;
+use support::store;
 use support::{
     FakeUpstream, addresses,
     app::{PASSWORD, TestApp},
@@ -27,7 +28,7 @@ fn log(age_ms: i64, client: &str, domain: &str, action: QueryAction) -> NewQuery
         domain: domain.into(),
         qtype: 1,
         action,
-        block_reason: (action == QueryAction::Blocked).then_some("blocklist"),
+        block_reason: (action == QueryAction::Blocked).then(|| "blocklist".into()),
         response_time_ms: 4,
         upstream: (action == QueryAction::Allowed).then(|| "1.1.1.1".into()),
     }
@@ -36,7 +37,7 @@ fn log(age_ms: i64, client: &str, domain: &str, action: QueryAction) -> NewQuery
 async fn insert(app: &TestApp, logs: &[NewQueryLog]) {
     let path = app.dir.path().join("mydns.db");
     let storage = db::connect(&DatabaseConfig::Sqlite { path }).await.unwrap();
-    storage.insert_query_logs(logs).await.unwrap();
+    store(&*storage, logs, &[]).await;
     storage.sync_devices_from_logs().await.unwrap();
     storage.close().await;
 }

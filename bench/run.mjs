@@ -40,6 +40,7 @@ const RAMP = [
   50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 150_000, 200_000,
 ];
 const RAMP_SECONDS = options.quick ? 2 : 4;
+const DRAIN_PATIENCE_SECONDS = 15;
 const WORKLOADS = ["cached", "blocked", "upstream"];
 
 const LISTS = {
@@ -358,7 +359,7 @@ const processStats = async (name) => {
   };
 };
 
-const loggedQueries = async () => {
+const api = async (path) => {
   const address = await docker("port", container("server"), "3000");
   const url = `http://${address.split("\n")[0]}/api/v1`;
   const headers = { "Content-Type": "application/json" };
@@ -368,10 +369,57 @@ const loggedQueries = async () => {
     body: JSON.stringify({ username: "admin", password: PASSWORD }),
   });
   const { token } = await login.json();
-  const page = await fetch(`${url}/queries?limit=1`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return (await page.json()).total;
+  const reply = await fetch(`${url}${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  return reply.json();
+};
+
+const queryCounts = async () => {
+  const { dns } = await api("/system/info");
+  const { total } = await api("/queries?limit=1");
+  return { served: dns.queriesTotal, stored: total };
+};
+
+const drainLogs = async (before) => {
+  const started = Date.now();
+  const served = (await queryCounts()).served - before.served;
+  let stored = -1;
+  for (let stuck = 0; stored < served && stuck < DRAIN_PATIENCE_SECONDS;) {
+    const now = (await queryCounts()).stored - before.stored;
+    stuck = now === stored ? stuck + 1 : 0;
+    stored = now;
+    await sleep(1000);
+  }
+  return { served, stored, drainSeconds: (Date.now() - started) / 1000 };
+};
+
+const watchDisk = async () => {
+  await remove(container("disk"));
+  const sizes = "$(du -sk /data/query-logs | cut -f1) $(du -sk /data | cut -f1)";
+  await docker(
+    "run",
+    "-d",
+    "--name",
+    container("disk"),
+    "--cpuset-cpus",
+    options["other-cpus"],
+    "-v",
+    `${container("data")}:/data:ro`,
+    "busybox",
+    "sh",
+    "-c",
+    `while :; do echo ${sizes}; sleep 0.5; done`,
+  );
+};
+
+const diskPeaks = async () => {
+  const samples = (await docker("logs", container("disk")))
+    .split("\n")
+    .map((line) => line.split(" ").map((kib) => Number(kib) / 1024));
+  await remove(container("disk"));
+  return {
+    journalPeakMb: Math.max(...samples.map(([journal]) => journal)),
+    dataPeakMb: Math.max(...samples.map(([, data]) => data)),
+  };
 };
 
 const withCpu = async (action) => {
@@ -438,6 +486,8 @@ const benchmark = async (name, listSet, blockedName) => {
   };
   say(`idle: ${result.idle.rssMb.toFixed(1)} MB, ${result.idle.cpuPercent.toFixed(2)} % of a core`);
 
+  await watchDisk();
+  const before = await queryCounts();
   let answered = 0;
   const count = (outcome) => {
     answered += outcome.answered + outcome.warmUp;
@@ -478,11 +528,12 @@ const benchmark = async (name, listSet, blockedName) => {
   result.oneCore = await saturate("1 core");
   await docker("update", "--cpuset-cpus", options["server-cpus"], container("server"));
 
+  result.logs = { answered, ...(await drainLogs(before)), ...(await diskPeaks()) };
+  const { served, stored, drainSeconds, journalPeakMb, dataPeakMb } = result.logs;
   await sleep(settleMs);
   result.afterLoad = await processStats("server");
-  result.logs = { answered, stored: await loggedQueries() };
   say(
-    `after load: ${result.afterLoad.rssMb.toFixed(1)} MB, ${result.logs.stored} of ${answered} queries in the log`,
+    `after load: ${result.afterLoad.rssMb.toFixed(1)} MB, ${stored} of ${served} queries in the log after ${drainSeconds.toFixed(0)} s, journal at most ${journalPeakMb.toFixed(0)} MB, all data ${dataPeakMb.toFixed(0)} MB`,
   );
 
   result.soak = await sampleMemory(() =>
@@ -525,6 +576,7 @@ const cleanUp = async () => {
       "upstream",
       "lists",
       "probe",
+      "disk",
       ...IMAGES.map((image) => `pin-${image}`),
     ].map(container),
   );

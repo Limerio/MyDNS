@@ -13,10 +13,10 @@ use async_trait::async_trait;
 use crate::{
     config::DatabaseConfig,
     model::{
-        BlocklistSource, BlocklistSourcePatch, ClientCount, Device, DeviceActivity, DevicePatch,
-        DomainCount, HourlyStats, LogFilter, LogOrder, LogPage, LogTotals, NewBlocklistSource,
-        NewQueryLog, NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings,
-        SettingsPatch, StatsHourly, TimelinePoint, Timestamp, User,
+        BlocklistSource, BlocklistSourcePatch, ClientCount, Device, DevicePatch, DomainCount,
+        HourlyStats, LogBatch, LogFilter, LogOrder, LogPage, LogTotals, NewBlocklistSource,
+        NewRule, QueryAction, QueryLog, Rule, RulePatch, RuleType, Settings, SettingsPatch,
+        StatsHourly, TimelinePoint, Timestamp, User,
     },
     password::{self, PasswordError},
 };
@@ -54,7 +54,13 @@ pub trait Storage: Send + Sync {
     async fn update_rule(&self, id: &str, patch: RulePatch) -> Result<Option<Rule>>;
     async fn delete_rule(&self, id: &str) -> Result<bool>;
 
-    async fn insert_query_logs(&self, logs: &[NewQueryLog]) -> Result<()>;
+    /// Position up to which a journal is stored, 0 when it is unknown.
+    async fn log_position(&self, journal: i64) -> Result<i64>;
+    /// Stores the logs, the device activity and the new position, and returns
+    /// that position. When the journal is already stored past the start of the
+    /// batch, it changes nothing and returns how far. After an error, whether
+    /// the batch was stored is unknown, and trying again settles it.
+    async fn store_logs(&self, batch: &LogBatch) -> Result<i64>;
     async fn query_logs(
         &self,
         filter: &LogFilter,
@@ -64,9 +70,11 @@ pub trait Storage: Send + Sync {
     ) -> Result<LogPage>;
     async fn export_query_logs(&self, filter: &LogFilter, limit: i64) -> Result<Vec<QueryLog>>;
     async fn delete_query_logs(&self) -> Result<u64>;
+    /// Bytes that new logs can fill before the database takes more of the disk
+    /// that holds `DATA_DIR`. Deleted logs do not make an SQLite file smaller.
+    async fn reusable_space(&self) -> Result<i64>;
     async fn prune_query_logs(&self, retention_days: i64) -> Result<u64>;
 
-    async fn record_devices(&self, activity: &[DeviceActivity]) -> Result<()>;
     async fn sync_devices_from_logs(&self) -> Result<u64>;
     async fn devices(&self) -> Result<Vec<Device>>;
     async fn device(&self, id: &str) -> Result<Option<Device>>;

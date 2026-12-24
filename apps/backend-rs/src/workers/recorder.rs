@@ -1,206 +1,340 @@
-use std::{collections::HashMap, net::IpAddr, sync::Arc};
+use std::{
+    collections::BTreeSet,
+    sync::{Arc, Mutex, PoisonError},
+    thread,
+};
 
 use tokio::{
-    sync::mpsc,
-    task::JoinHandle,
-    time::{Duration, MissedTickBehavior, interval},
+    sync::Notify,
+    task::spawn_blocking,
+    time::{Duration, Instant, MissedTickBehavior, interval, sleep, timeout},
 };
-use tracing::{error, warn};
+use tracing::{error, info, warn};
 
+use super::{
+    journal::{AppendError, Frame, Journal, Reader, Writer},
+    queue::QueryQueue,
+};
 use crate::{
-    db::{Storage, StorageError},
-    dns::QueryEvent,
-    live::LiveBus,
-    model::{DeviceActivity, NewQueryLog, QueryAction, Settings},
+    db::{Result, Storage, StorageError},
+    model::Timestamp,
 };
 
 const FLUSH_INTERVAL: Duration = Duration::from_secs(2);
-const BATCH: usize = 500;
-const MAX_PENDING: usize = 4096;
-const RECEIVE_BATCH: usize = 256;
+/// Backlog that is worth a transaction before the next flush.
+const FLUSH_BYTES: u64 = 256 << 10;
+const STORE_BATCH: usize = 4096;
+const STORE_TIMEOUT: Duration = Duration::from_secs(30);
+/// Pause between two writes to the journal, so that waking its thread does not
+/// cost more than the writes. A crash loses at most the queries of this time.
+const WRITE_INTERVAL: Duration = Duration::from_millis(1);
+const RETRY_INTERVAL: Duration = Duration::from_millis(20);
+const REPORT_INTERVAL: Duration = Duration::from_secs(10);
+/// Docker kills the process 10 seconds after asking it to stop, and requests
+/// still running can take the first five.
+const SHUTDOWN_FLUSH: Duration = Duration::from_secs(3);
 
-type SettingsReader = dyn Fn() -> Arc<Settings> + Send + Sync;
-
+/// Hours that got new logs since the last rollup.
 #[derive(Default)]
-struct Pending {
-    logs: Vec<NewQueryLog>,
-    devices: HashMap<IpAddr, DeviceActivity>,
+pub struct StoredHours(Mutex<BTreeSet<Timestamp>>);
+
+impl StoredHours {
+    pub fn add(&self, hours: impl IntoIterator<Item = Timestamp>) {
+        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        all.extend(hours);
+    }
+
+    pub fn take(&self) -> BTreeSet<Timestamp> {
+        std::mem::take(&mut self.0.lock().unwrap_or_else(PoisonError::into_inner))
+    }
 }
 
-struct WriteFailure {
-    pending: Pending,
-    error: StorageError,
+/// What the thread that writes the journal and the task that empties it share.
+struct Shared {
+    journal: Journal,
+    /// Wakes the storing task before its next flush.
+    ready: Notify,
+    failing_since: Mutex<Option<Instant>>,
 }
 
-type Write = JoinHandle<Result<(), WriteFailure>>;
+impl Shared {
+    fn failing_since(&self) -> Option<Instant> {
+        *self
+            .failing_since
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
 
+    fn set_failing(&self, failing: bool) {
+        let mut since = self
+            .failing_since
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        *since = failing.then(|| since.unwrap_or_else(Instant::now));
+    }
+
+    /// Whether storing the backlog can still make room in the journal.
+    fn room_will_come(&self) -> bool {
+        let patience = self.journal.limits().patience;
+        self.journal.can_shrink()
+            && self
+                .failing_since()
+                .is_none_or(|since| since.elapsed() < patience)
+    }
+}
+
+/// Moves query events from the engine to the database, through a journal on
+/// disk that absorbs any difference in speed.
 pub struct Recorder {
-    storage: Arc<dyn Storage>,
-    live: Arc<LiveBus>,
-    settings: Box<SettingsReader>,
-    pending: Pending,
-    dropped: u64,
-    failing: bool,
+    shared: Arc<Shared>,
+    writer: JournalThread,
+    store: Store,
 }
 
 impl Recorder {
-    pub fn new(
+    pub async fn new(
         storage: Arc<dyn Storage>,
-        live: Arc<LiveBus>,
-        settings: Box<SettingsReader>,
-    ) -> Self {
-        Self {
-            storage,
-            live,
-            settings,
-            pending: Pending::default(),
-            dropped: 0,
-            failing: false,
+        queue: Arc<QueryQueue>,
+        journal: Journal,
+        stored_hours: Arc<StoredHours>,
+    ) -> Result<Self> {
+        let stored = storage.log_position(journal.id()).await?.unsigned_abs();
+        let backlog = journal.backlog(stored);
+        if backlog > 0 {
+            info!(bytes = backlog, "storing query logs left by the last run");
+        }
+        let writer = Writer::new(&journal, stored);
+        let shared = Arc::new(Shared {
+            journal,
+            ready: Notify::new(),
+            failing_since: Mutex::new(None),
+        });
+        Ok(Self {
+            writer: JournalThread {
+                shared: shared.clone(),
+                writer,
+                queue: queue.clone(),
+                lost: Lost::default(),
+                waited: None,
+                unannounced: 0,
+            },
+            store: Store {
+                shared: shared.clone(),
+                storage,
+                reader: Arc::new(Mutex::new(Reader::new(stored))),
+                stored_hours,
+            },
+            shared,
+        })
+    }
+
+    pub async fn run(self, shutdown: impl Future<Output = ()>) {
+        let Self {
+            shared,
+            writer,
+            store,
+        } = self;
+        let queue = CloseOnDrop(writer.queue.clone());
+        let mut writer = spawn_blocking(move || writer.run());
+        tokio::select! {
+            () = shutdown => {}
+            _ = &mut writer => {}
+            () = store.run() => {}
+        }
+        drop(queue);
+        if !writer.is_finished()
+            && let Err(err) = writer.await
+        {
+            error!(%err, "the query log journal stopped");
+        }
+        // The journal keeps whatever does not fit in this time.
+        if let Ok(Err(err)) = timeout(SHUTDOWN_FLUSH, store.store_backlog()).await {
+            warn!(%err, "cannot write query logs");
+        }
+        let backlog = shared.journal.backlog(store.position());
+        if backlog > 0 {
+            info!(
+                bytes = backlog,
+                "query logs kept on disk for the next start"
+            );
+        }
+    }
+}
+
+/// Without this, dropping the recorder would leave its thread waiting forever.
+struct CloseOnDrop(Arc<QueryQueue>);
+
+impl Drop for CloseOnDrop {
+    fn drop(&mut self) {
+        self.0.close();
+    }
+}
+
+#[derive(Default)]
+struct Lost {
+    queries: u64,
+    reason: String,
+    reported: Option<Instant>,
+}
+
+struct JournalThread {
+    shared: Arc<Shared>,
+    writer: Writer,
+    queue: Arc<QueryQueue>,
+    lost: Lost,
+    waited: Option<Instant>,
+    /// Bytes written since the storing task was last woken.
+    unannounced: u64,
+}
+
+impl JournalThread {
+    fn run(mut self) {
+        let mut frame = Frame::default();
+        while self.queue.take(&mut frame) {
+            self.write(&mut frame);
+            thread::sleep(WRITE_INTERVAL);
+        }
+        self.report_lost(true);
+        if let Err(err) = self.writer.sync() {
+            warn!(%err, "cannot sync the query log journal");
         }
     }
 
-    pub async fn run(
-        mut self,
-        mut events: mpsc::Receiver<QueryEvent>,
-        shutdown: impl Future<Output = ()>,
-    ) {
+    /// While this waits, the queue fills up and DNS answers wait too.
+    fn write(&mut self, frame: &mut Frame) {
+        let mut waiting = false;
+        loop {
+            // DNS has stopped by then, so only the queue is left to write.
+            let stopping = self.queue.is_closed();
+            let journal = &self.shared.journal;
+            let err = match self.writer.append(journal, frame, stopping) {
+                Ok(()) => break,
+                Err(err) => err,
+            };
+            if stopping || !self.shared.room_will_come() {
+                self.lost.queries += frame.logged();
+                self.lost.reason = err.to_string();
+                self.report_lost(false);
+                return;
+            }
+            if !waiting {
+                waiting = true;
+                self.shared.ready.notify_one();
+                self.report_waiting(&err);
+            }
+            thread::sleep(RETRY_INTERVAL);
+        }
+        self.report_lost(true);
+        self.unannounced += frame.len();
+        if self.unannounced >= FLUSH_BYTES {
+            self.unannounced = 0;
+            self.shared.ready.notify_one();
+        }
+    }
+
+    fn report_waiting(&mut self, err: &AppendError) {
+        let recent = |at: Instant| at.elapsed() < REPORT_INTERVAL;
+        if !self.waited.replace(Instant::now()).is_some_and(recent) {
+            warn!(%err, "DNS answers wait for the database to store query logs");
+        }
+    }
+
+    fn report_lost(&mut self, now: bool) {
+        let recent = |at: Instant| at.elapsed() < REPORT_INTERVAL;
+        if self.lost.queries == 0 || (!now && self.lost.reported.is_some_and(recent)) {
+            return;
+        }
+        error!(
+            lost = self.lost.queries,
+            reason = self.lost.reason,
+            "queries were not logged"
+        );
+        self.lost.queries = 0;
+        self.lost.reported = Some(Instant::now());
+    }
+}
+
+struct Store {
+    shared: Arc<Shared>,
+    storage: Arc<dyn Storage>,
+    reader: Arc<Mutex<Reader>>,
+    stored_hours: Arc<StoredHours>,
+}
+
+impl Store {
+    async fn run(&self) {
         let mut ticks = interval(FLUSH_INTERVAL);
         ticks.set_missed_tick_behavior(MissedTickBehavior::Delay);
-        let mut received = Vec::with_capacity(RECEIVE_BATCH);
-        let mut write: Option<Write> = None;
-        tokio::pin!(shutdown);
         loop {
+            let failing = self.shared.failing_since().is_some();
             tokio::select! {
-                biased;
-                () = &mut shutdown => break,
-                result = finished(&mut write), if write.is_some() => {
-                    write = None;
-                    self.settle(result);
-                }
-                _ = ticks.tick() => {
-                    self.report_dropped();
-                    if write.is_none() {
-                        write = self.start_write();
-                    }
-                }
-                count = events.recv_many(&mut received, RECEIVE_BATCH) => {
-                    if count == 0 {
-                        break;
-                    }
-                    self.record_all(&mut received);
-                    if write.is_none() && !self.failing && self.pending.logs.len() >= BATCH {
-                        write = self.start_write();
-                    }
-                }
+                _ = ticks.tick() => {}
+                () = self.shared.ready.notified(), if !failing => {}
             }
-        }
-
-        events.close();
-        while events.recv_many(&mut received, RECEIVE_BATCH).await > 0 {
-            self.record_all(&mut received);
-        }
-        let result = finished(&mut write).await;
-        self.settle(result);
-        let result = finished(&mut self.start_write()).await;
-        self.settle(result);
-        self.report_dropped();
-    }
-
-    fn record_all(&mut self, events: &mut Vec<QueryEvent>) {
-        let blocked_only = (self.settings)().log_blocked_only;
-        for event in events.drain(..) {
-            self.track_device(&event);
-            if blocked_only && event.action != QueryAction::Blocked {
-                continue;
+            let result = self.store_backlog().await;
+            self.shared.set_failing(result.is_err());
+            if let Ok(bytes) = self.storage.reusable_space().await {
+                self.shared.journal.set_reusable(bytes.unsigned_abs());
             }
-            self.live.publish_query(&event);
-            if self.pending.logs.len() < MAX_PENDING {
-                self.pending.logs.push(event.into());
-            } else {
-                self.dropped += 1;
+            match result {
+                Err(err) if !failing => error!(%err, "cannot write query logs, will retry"),
+                Ok(()) if failing => info!("query logs are written again"),
+                _ => {}
             }
         }
     }
 
-    fn track_device(&mut self, event: &QueryEvent) {
-        let devices = &mut self.pending.devices;
-        if devices.len() >= MAX_PENDING && !devices.contains_key(&event.client) {
-            return;
+    async fn store_backlog(&self) -> Result<()> {
+        let journal = &self.shared.journal;
+        let mut started = Instant::now();
+        let mut backlog = journal.backlog(self.position());
+        while let Some(batch) = self
+            .with_reader(|reader, journal| reader.read(journal, STORE_BATCH))
+            .await?
+            .map_err(StorageError::new)?
+        {
+            let stored = timeout(STORE_TIMEOUT, self.storage.store_logs(&batch))
+                .await
+                .map_err(StorageError::new)??;
+            self.shared.set_failing(false);
+            let hours: BTreeSet<_> = batch
+                .logs
+                .iter()
+                .map(|log| log.timestamp.start_of_hour())
+                .collect();
+            self.stored_hours.add(hours);
+            self.with_reader(move |reader, journal| {
+                reader.commit(journal, stored.unsigned_abs());
+            })
+            .await?;
+            // DNS goes first: while queries arrive faster than they are stored,
+            // and the journal has room, leave the processor half of the time.
+            let left = journal.backlog(self.position());
+            if left > backlog && left < journal.limits().total / 2 {
+                sleep(started.elapsed()).await;
+            }
+            started = Instant::now();
+            backlog = left;
         }
-        let device = devices
-            .entry(event.client)
-            .or_insert_with(|| DeviceActivity {
-                ip: event.client.to_string(),
-                first_seen: event.timestamp,
-                last_seen: event.timestamp,
-                queries: 0,
-                blocked: 0,
-            });
-        device.last_seen = device.last_seen.max(event.timestamp);
-        device.queries += 1;
-        device.blocked += i64::from(event.action == QueryAction::Blocked);
+        Ok(())
     }
 
-    fn start_write(&mut self) -> Option<Write> {
-        let pending = std::mem::take(&mut self.pending);
-        if pending.logs.is_empty() && pending.devices.is_empty() {
-            return None;
-        }
-        Some(tokio::spawn(write_pending(self.storage.clone(), pending)))
-    }
-
-    fn settle(&mut self, result: Result<(), WriteFailure>) {
-        self.failing = result.is_err();
-        let Err(WriteFailure { pending, error }) = result else {
-            return;
-        };
-        error!(%error, "cannot write query logs, will retry");
-        let newer = std::mem::replace(&mut self.pending, pending);
-        let room = MAX_PENDING.saturating_sub(self.pending.logs.len());
-        self.dropped += newer.logs.len().saturating_sub(room) as u64;
-        self.pending.logs.extend(newer.logs.into_iter().take(room));
-        for (client, activity) in newer.devices {
-            self.pending
-                .devices
-                .entry(client)
-                .and_modify(|device| {
-                    device.last_seen = activity.last_seen;
-                    device.queries += activity.queries;
-                    device.blocked += activity.blocked;
-                })
-                .or_insert(activity);
-        }
-    }
-
-    fn report_dropped(&mut self) {
-        let dropped = std::mem::take(&mut self.dropped);
-        if dropped > 0 {
-            warn!(dropped, "storage is too slow, query logs were dropped");
-        }
-    }
-}
-
-async fn finished(write: &mut Option<Write>) -> Result<(), WriteFailure> {
-    let Some(write) = write else { return Ok(()) };
-    write.await.unwrap_or_else(|error| {
-        Err(WriteFailure {
-            pending: Pending::default(),
-            error: StorageError::new(error),
+    /// Reading and deleting files can wait for a slow disk.
+    async fn with_reader<T: Send + 'static>(
+        &self,
+        action: impl FnOnce(&mut Reader, &Journal) -> T + Send + 'static,
+    ) -> Result<T> {
+        let (reader, shared) = (self.reader.clone(), self.shared.clone());
+        spawn_blocking(move || {
+            let mut reader = reader.lock().unwrap_or_else(PoisonError::into_inner);
+            action(&mut reader, &shared.journal)
         })
-    })
-}
+        .await
+        .map_err(StorageError::new)
+    }
 
-async fn write_pending(
-    storage: Arc<dyn Storage>,
-    mut pending: Pending,
-) -> Result<(), WriteFailure> {
-    if let Err(error) = storage.insert_query_logs(&pending.logs).await {
-        return Err(WriteFailure { pending, error });
+    fn position(&self) -> u64 {
+        let reader = self.reader.lock().unwrap_or_else(PoisonError::into_inner);
+        reader.position()
     }
-    pending.logs.clear();
-    let devices: Vec<_> = pending.devices.values().cloned().collect();
-    if let Err(error) = storage.record_devices(&devices).await {
-        return Err(WriteFailure { pending, error });
-    }
-    Ok(())
 }

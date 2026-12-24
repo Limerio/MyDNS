@@ -8,9 +8,15 @@ use std::{
     net::SocketAddr,
     os::unix::ffi::OsStrExt,
     process::{Child, ChildStdout, Command, Stdio},
+    time::Duration,
 };
 
 use hickory_proto::rr::RecordType;
+use mydns::{
+    config::DatabaseConfig,
+    db,
+    model::{LogFilter, LogOrder, SettingsPatch},
+};
 use serde_json::{Value, json};
 
 mod support;
@@ -166,6 +172,46 @@ async fn filters_dns_end_to_end_and_keeps_its_state_across_a_restart() {
     let logs: Value = serde_json::from_str(&logs).unwrap();
     assert!(logs["total"].as_i64().unwrap() >= 6, "{logs}");
     server.terminate();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_killed_server_keeps_the_log_of_what_it_answered() {
+    let upstream = FakeUpstream::answering(300).await;
+    let dir = tempfile::tempdir().unwrap();
+    let database = DatabaseConfig::Sqlite {
+        path: dir.path().join("mydns.db"),
+    };
+    let storage = db::connect(&database).await.unwrap();
+    let settings = SettingsPatch {
+        upstreams: Some(vec![upstream.address.to_string()]),
+        rate_limit_per_ip: Some(1_000_000),
+        ..SettingsPatch::default()
+    };
+    storage.update_settings(settings).await.unwrap();
+    let vars = [
+        ("HTTP_PORT", "0"),
+        ("DNS_PORT", "0"),
+        ("DNS_BIND", "127.0.0.1"),
+        ("DATA_DIR", dir.path().to_str().unwrap()),
+    ];
+    for _ in 0..3 {
+        let mut server = Server::start(&vars);
+        let logs = server.logs_until("dns server listening");
+        let dns = SocketAddr::from(([127, 0, 0, 1], port_after(&logs)));
+        for _ in 0..200 {
+            ask_udp(dns, &query("www.example", RecordType::A)).await;
+        }
+        // Far less than the time between two writes to the database.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        server.child.kill().unwrap();
+    }
+    let mut server = Server::start(&vars);
+    server.logs_until("http server listening");
+    server.terminate();
+    let filter = LogFilter::default();
+    let page = storage.query_logs(&filter, LogOrder::NEWEST_FIRST, 1, 1);
+    assert_eq!(page.await.unwrap().total, 600);
+    storage.close().await;
 }
 
 #[test]

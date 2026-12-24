@@ -7,7 +7,7 @@ use std::{
 
 use tokio::{
     net::TcpListener,
-    sync::{mpsc, oneshot},
+    sync::oneshot,
     task::{JoinHandle, JoinSet},
     time::timeout,
 };
@@ -21,7 +21,7 @@ use crate::{
     dns::{Engine, Server},
     filter::{Filter, RuleSet},
     live::LiveBus,
-    workers::{EVENT_QUEUE, Maintenance, Recorder},
+    workers::{Journal, Limits, Maintenance, QueryQueue, Recorder, StoredHours},
 };
 
 const HTTP_SHUTDOWN: Duration = Duration::from_secs(5);
@@ -74,12 +74,12 @@ impl App {
         )?);
         blocklists.load().await?;
 
-        let (events, queue) = mpsc::channel(EVENT_QUEUE);
+        let queue = Arc::new(QueryQueue::new(live.clone()));
         let check = {
             let filter = filter.clone();
             move |domain: &str| filter.check(domain).reason
         };
-        let engine = Arc::new(Engine::new(settings, Box::new(check), events));
+        let engine = Arc::new(Engine::new(settings, Box::new(check), queue.clone()));
         let server = Server::bind(config.dns_addr)
             .await
             .map_err(|err| format!("cannot listen for DNS on {}: {err}", config.dns_addr))?;
@@ -89,12 +89,10 @@ impl App {
         let dns_address = server.address();
         let http_address = listener.local_addr()?;
 
-        let settings = {
-            let engine = engine.clone();
-            Box::new(move || engine.settings())
-        };
-        let recorder = Recorder::new(storage.clone(), live.clone(), settings);
-        let recorder = Stoppable::spawn(|stop| recorder.run(queue, stop));
+        let stored_hours = Arc::new(StoredHours::default());
+        let journal = Journal::open(config.data_dir.join("query-logs"), Limits::default())?;
+        let recorder = Recorder::new(storage.clone(), queue, journal, stored_hours.clone()).await?;
+        let recorder = Stoppable::spawn(|stop| recorder.run(stop));
         let dns = Stoppable::spawn(|stop| server.run(engine.clone(), stop));
         info!(addr = %dns_address, "dns server listening");
 
@@ -127,6 +125,7 @@ impl App {
             storage: storage.clone(),
             engine,
             live,
+            stored_hours,
         };
         background.spawn(maintenance.run());
         Ok(Self {

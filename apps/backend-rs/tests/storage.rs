@@ -6,13 +6,16 @@ use mydns::{
     db::{self, Storage},
     model::{
         BlockResponse, BlocklistFormat, BlocklistSourcePatch, ClientCount, DeviceActivity,
-        DevicePatch, DomainCount, HourlyStats, LogFilter, LogOrder, LogSort, LogTotals,
+        DevicePatch, DomainCount, HourlyStats, LogBatch, LogFilter, LogOrder, LogSort, LogTotals,
         NewBlocklistSource, NewQueryLog, NewRule, PatternType, QueryAction, QueryLog, RulePatch,
         RuleType, SettingsPatch, SortDirection, SyncSchedule, SyncStatus, TimelinePoint, Timestamp,
     },
     password,
 };
 use tempfile::TempDir;
+
+mod support;
+use support::store;
 
 const UNKNOWN_ID: &str = "0123456789abcdef01234567";
 
@@ -87,7 +90,7 @@ fn log(age_ms: i64, client: &str, domain: &str, action: QueryAction) -> NewQuery
         domain: domain.into(),
         qtype: 1,
         action,
-        block_reason: (action == QueryAction::Blocked).then_some("blocklist"),
+        block_reason: (action == QueryAction::Blocked).then(|| "blocklist".into()),
         response_time_ms: 3,
         upstream: (action == QueryAction::Allowed).then(|| "1.1.1.1".into()),
     }
@@ -288,8 +291,8 @@ async fn logs_are_paginated_and_filtered(db: Database) {
         log(2000, "10.0.0.2", "Mail.Example.org", QueryAction::Allowed),
         log(1000, "10.0.0.2", "other.test", QueryAction::Allowed),
     ];
-    db.storage.insert_query_logs(&[]).await.unwrap();
-    db.storage.insert_query_logs(&logs).await.unwrap();
+    store(&*db.storage, &[], &[]).await;
+    store(&*db.storage, &logs, &[]).await;
 
     let first = db
         .storage
@@ -362,7 +365,7 @@ async fn logs_are_sorted(db: Database) {
         slow(1, log(2000, "10.0.0.1", "b.example", QueryAction::Allowed)),
         slow(5, log(1000, "10.0.0.1", "a.example", QueryAction::Allowed)),
     ];
-    db.storage.insert_query_logs(&logs).await.unwrap();
+    store(&*db.storage, &logs, &[]).await;
     let ages = async |sort, direction| -> Vec<i64> {
         let order = LogOrder { sort, direction };
         let filter = LogFilter::default();
@@ -382,6 +385,47 @@ async fn logs_are_sorted(db: Database) {
     assert_eq!(ages(ResponseTime, Asc).await, [2, 3, 1, 4]);
 }
 
+async fn a_stored_batch_is_never_stored_twice(db: Database) {
+    let logs: Vec<_> = (0..500)
+        .map(|_| log(1000, "10.0.0.1", "same.example", QueryAction::Allowed))
+        .collect();
+    let batch = |journal, start, end, logs: &[NewQueryLog]| LogBatch {
+        journal,
+        start,
+        end,
+        logs: logs.to_vec(),
+        devices: vec![DeviceActivity {
+            ip: "10.0.0.1".into(),
+            first_seen: logs[0].timestamp,
+            last_seen: logs[0].timestamp,
+            queries: logs.len() as i64,
+            blocked: 0,
+        }],
+    };
+    let store = async |batch| db.storage.store_logs(&batch).await.unwrap();
+    let count = async || {
+        let filter = LogFilter::default();
+        let order = LogOrder::NEWEST_FIRST;
+        let page = db.storage.query_logs(&filter, order, 1, 1).await.unwrap();
+        page.total
+    };
+    assert_eq!(db.storage.log_position(-7).await.unwrap(), 0);
+
+    assert_eq!(store(batch(-7, 0, 9000, &logs[..300])).await, 9000);
+    assert_eq!(store(batch(-7, 0, 9000, &logs[..300])).await, 9000);
+    // The first reply was lost, and more logs arrived before the retry.
+    assert_eq!(store(batch(-7, 0, 15_000, &logs)).await, 9000);
+    assert_eq!(count().await, 300);
+
+    assert_eq!(store(batch(-7, 9000, 15_000, &logs[300..])).await, 15_000);
+    assert_eq!(db.storage.log_position(-7).await.unwrap(), 15_000);
+    assert_eq!(count().await, 500);
+    assert_eq!(db.storage.devices().await.unwrap()[0].query_count, 500);
+
+    assert_eq!(store(batch(8, 0, 15_000, &logs)).await, 15_000);
+    assert_eq!(count().await, 1000);
+}
+
 async fn retention_removes_only_expired_logs(db: Database) {
     let day = Timestamp::DAY_MS;
     let mut logs = vec![
@@ -391,9 +435,13 @@ async fn retention_removes_only_expired_logs(db: Database) {
     logs.extend(
         (0..6000).map(|_| log(8 * day, "10.0.0.1", "expired.example", QueryAction::Allowed)),
     );
-    db.storage.insert_query_logs(&logs).await.unwrap();
+    store(&*db.storage, &logs, &[]).await;
 
+    let reusable = db.storage.reusable_space().await.unwrap();
     assert_eq!(db.storage.prune_query_logs(7).await.unwrap(), 6000);
+    if matches!(db.config, DatabaseConfig::Sqlite { .. }) {
+        assert!(db.storage.reusable_space().await.unwrap() > reusable + 100_000);
+    }
     assert_eq!(db.storage.prune_query_logs(3).await.unwrap(), 1);
     assert_eq!(db.storage.prune_query_logs(3).await.unwrap(), 0);
 }
@@ -408,14 +456,8 @@ async fn devices_accumulate_activity(db: Database) {
         queries,
         blocked,
     };
-    db.storage
-        .record_devices(&[activity(start, 3, 0)])
-        .await
-        .unwrap();
-    db.storage
-        .record_devices(&[activity(later, 2, 1)])
-        .await
-        .unwrap();
+    store(&*db.storage, &[], &[activity(start, 3, 0)]).await;
+    store(&*db.storage, &[], &[activity(later, 2, 1)]).await;
 
     let devices = db.storage.devices().await.unwrap();
     assert_eq!(devices.len(), 1);
@@ -441,10 +483,7 @@ async fn devices_accumulate_activity(db: Database) {
     assert_eq!(renamed.tags, ["lan", "disk"]);
     assert_eq!(renamed.query_count, 5);
 
-    db.storage
-        .record_devices(&[activity(later, 1, 0)])
-        .await
-        .unwrap();
+    store(&*db.storage, &[], &[activity(later, 1, 0)]).await;
     let device = db.storage.device(&device.id).await.unwrap().unwrap();
     assert_eq!(device.alias.as_deref(), Some("NAS"));
     assert_eq!(device.query_count, 6);
@@ -457,17 +496,19 @@ async fn devices_are_rebuilt_from_logs(db: Database) {
         log(1000, "10.0.0.1", "b.example", QueryAction::Allowed),
         log(2000, "10.0.0.2", "a.example", QueryAction::Allowed),
     ];
-    db.storage.insert_query_logs(&logs).await.unwrap();
-    db.storage
-        .record_devices(&[DeviceActivity {
+    store(&*db.storage, &logs, &[]).await;
+    store(
+        &*db.storage,
+        &[],
+        &[DeviceActivity {
             ip: "10.0.0.1".into(),
             first_seen: logs[1].timestamp,
             last_seen: logs[1].timestamp,
             queries: 9,
             blocked: 0,
-        }])
-        .await
-        .unwrap();
+        }],
+    )
+    .await;
 
     for _ in 0..2 {
         assert_eq!(db.storage.sync_devices_from_logs().await.unwrap(), 2);
@@ -518,7 +559,7 @@ async fn statistics_aggregate_logs(db: Database) {
             QueryAction::Allowed,
         ),
     ];
-    db.storage.insert_query_logs(&logs).await.unwrap();
+    store(&*db.storage, &logs, &[]).await;
 
     let totals = db.storage.log_totals(previous.onwards()).await.unwrap();
     let expected = LogTotals {
@@ -661,6 +702,7 @@ contract!(
     rules_crud_and_order,
     logs_are_paginated_and_filtered,
     logs_are_sorted,
+    a_stored_batch_is_never_stored_twice,
     retention_removes_only_expired_logs,
     devices_accumulate_activity,
     devices_are_rebuilt_from_logs,
@@ -741,4 +783,33 @@ async fn documents_written_by_the_node_backend_are_readable() {
         names.iter().filter(|name| *name == "timestamp_1").count(),
         1
     );
+}
+
+/// The server has no transactions, so a crash can come between two writes.
+#[tokio::test]
+#[ignore = "needs TEST_MONGODB_URI, run `pnpm rust:test:db`"]
+async fn mongodb_does_not_repeat_logs_stored_without_their_position() {
+    let db = mongodb().await;
+    let DatabaseConfig::Mongodb { uri } = &db.config else {
+        unreachable!()
+    };
+    let client = mongodb::Client::with_uri_str(uri.expose()).await.unwrap();
+    let journals = client.default_database().unwrap();
+    let journals = journals.collection::<Document>("log_journals");
+    let mut batch = LogBatch {
+        journal: 7,
+        start: 0,
+        end: 9000,
+        logs: vec![log(1000, "10.0.0.1", "same.example", QueryAction::Allowed); 300],
+        devices: Vec::new(),
+    };
+    db.storage.store_logs(&batch).await.unwrap();
+    journals.delete_many(doc! {}).await.unwrap();
+
+    batch.end = 12_000;
+    batch.logs.resize(400, batch.logs[0].clone());
+    assert_eq!(db.storage.store_logs(&batch).await.unwrap(), 12_000);
+    let filter = LogFilter::default();
+    let page = db.storage.query_logs(&filter, LogOrder::NEWEST_FIRST, 1, 1);
+    assert_eq!(page.await.unwrap().total, 400);
 }

@@ -8,7 +8,7 @@ use sqlx::{
 
 use super::StorageError;
 
-pub const INSERT_CHUNK: usize = 200;
+pub const INSERT_CHUNK: usize = 1000;
 pub const PRUNE_CHUNK: i64 = 5000;
 
 pub fn migrator(scripts: &[(i64, &'static str, &'static str)]) -> Migrator {
@@ -48,7 +48,7 @@ where
 }
 
 macro_rules! impl_sql_storage {
-    ($storage:ty, $db:ty, $row:ty, regex = $regex:literal, greatest = $greatest:literal, least = $least:literal) => {
+    ($storage:ty, $db:ty, $row:ty, regex = $regex:literal, greatest = $greatest:literal, least = $least:literal, reusable_space = $reusable_space:literal) => {
         const _: () = {
             use std::ops::Range;
 
@@ -556,12 +556,34 @@ macro_rules! impl_sql_storage {
                     self.delete_by_id("DELETE FROM rules WHERE id = $1", id).await
                 }
 
-                async fn insert_query_logs(&self, logs: &[NewQueryLog]) -> Result<()> {
-                    if logs.is_empty() {
-                        return Ok(());
-                    }
+                async fn log_position(&self, journal: i64) -> Result<i64> {
+                    let position =
+                        sqlx::query_scalar("SELECT position FROM log_journals WHERE journal = $1")
+                            .bind(journal)
+                            .fetch_optional(&self.pool)
+                            .await
+                            .map_err(StorageError::new)?;
+                    Ok(position.unwrap_or(0))
+                }
+
+                async fn store_logs(&self, batch: &LogBatch) -> Result<i64> {
                     let mut transaction = self.pool.begin().await.map_err(StorageError::new)?;
-                    for chunk in logs.chunks(INSERT_CHUNK) {
+                    let moved = sqlx::query(
+                        "INSERT INTO log_journals (journal, position) VALUES ($1, $2) \
+                         ON CONFLICT (journal) DO UPDATE SET position = excluded.position \
+                         WHERE log_journals.position <= $3",
+                    )
+                    .bind(batch.journal)
+                    .bind(batch.end)
+                    .bind(batch.start)
+                    .execute(&mut *transaction)
+                    .await
+                    .map_err(StorageError::new)?;
+                    if moved.rows_affected() == 0 {
+                        drop(transaction);
+                        return self.log_position(batch.journal).await;
+                    }
+                    for chunk in batch.logs.chunks(INSERT_CHUNK) {
                         let mut query = QueryBuilder::<$db>::new(
                             "INSERT INTO query_logs (time, client_ip, domain, qtype, action, \
                              block_reason, response_time_ms, upstream) ",
@@ -572,7 +594,7 @@ macro_rules! impl_sql_storage {
                                 .push_bind(log.domain.clone())
                                 .push_bind(i64::from(log.qtype))
                                 .push_bind(log.action.as_str())
-                                .push_bind(log.block_reason)
+                                .push_bind(log.block_reason.clone())
                                 .push_bind(log.response_time_ms)
                                 .push_bind(log.upstream.clone());
                         });
@@ -583,7 +605,28 @@ macro_rules! impl_sql_storage {
                             .await
                             .map_err(StorageError::new)?;
                     }
-                    transaction.commit().await.map_err(StorageError::new)
+                    for seen in &batch.devices {
+                        sqlx::query(
+                            "INSERT INTO devices \
+                             (id, ip, first_seen, last_seen, query_count, blocked_count, tags) \
+                             VALUES ($1, $2, $3, $4, $5, $6, '[]') \
+                             ON CONFLICT (ip) DO UPDATE SET \
+                             last_seen = excluded.last_seen, \
+                             query_count = devices.query_count + excluded.query_count, \
+                             blocked_count = devices.blocked_count + excluded.blocked_count",
+                        )
+                        .bind(new_id())
+                        .bind(&seen.ip)
+                        .bind(seen.first_seen.as_millis())
+                        .bind(seen.last_seen.as_millis())
+                        .bind(seen.queries)
+                        .bind(seen.blocked)
+                        .execute(&mut *transaction)
+                        .await
+                        .map_err(StorageError::new)?;
+                    }
+                    transaction.commit().await.map_err(StorageError::new)?;
+                    Ok(batch.end)
                 }
 
                 async fn query_logs(
@@ -614,6 +657,13 @@ macro_rules! impl_sql_storage {
                         .await
                 }
 
+                async fn reusable_space(&self) -> Result<i64> {
+                    sqlx::query_scalar($reusable_space)
+                        .fetch_one(&self.pool)
+                        .await
+                        .map_err(StorageError::new)
+                }
+
                 async fn delete_query_logs(&self) -> Result<u64> {
                     self.execute(QueryBuilder::new("DELETE FROM query_logs")).await
                 }
@@ -638,31 +688,6 @@ macro_rules! impl_sql_storage {
                             return Ok(deleted);
                         }
                     }
-                }
-
-                async fn record_devices(&self, activity: &[DeviceActivity]) -> Result<()> {
-                    let mut transaction = self.pool.begin().await.map_err(StorageError::new)?;
-                    for seen in activity {
-                        sqlx::query(
-                            "INSERT INTO devices \
-                             (id, ip, first_seen, last_seen, query_count, blocked_count, tags) \
-                             VALUES ($1, $2, $3, $4, $5, $6, '[]') \
-                             ON CONFLICT (ip) DO UPDATE SET \
-                             last_seen = excluded.last_seen, \
-                             query_count = devices.query_count + excluded.query_count, \
-                             blocked_count = devices.blocked_count + excluded.blocked_count",
-                        )
-                        .bind(new_id())
-                        .bind(&seen.ip)
-                        .bind(seen.first_seen.as_millis())
-                        .bind(seen.last_seen.as_millis())
-                        .bind(seen.queries)
-                        .bind(seen.blocked)
-                        .execute(&mut *transaction)
-                        .await
-                        .map_err(StorageError::new)?;
-                    }
-                    transaction.commit().await.map_err(StorageError::new)
                 }
 
                 async fn sync_devices_from_logs(&self) -> Result<u64> {

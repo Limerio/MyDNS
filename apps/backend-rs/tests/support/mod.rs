@@ -9,6 +9,7 @@ use std::{
     net::SocketAddr,
     str::FromStr,
     sync::{Arc, Mutex},
+    task::{Context, Poll},
     time::Duration,
 };
 
@@ -16,13 +17,43 @@ use hickory_proto::{
     op::{Message, OpCode, Query},
     rr::{Name, RData, Record, RecordType, rdata::A},
 };
-use mydns::dns::Server;
+use mydns::{
+    db::Storage,
+    dns::{QueryEvent, QuerySink, Server},
+    model::{DeviceActivity, LogBatch, NewQueryLog},
+};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream, UdpSocket},
+    sync::mpsc,
     task::JoinSet,
     time::timeout,
 };
+
+/// Stores logs and device activity as a journal of their own.
+pub async fn store(storage: &dyn Storage, logs: &[NewQueryLog], devices: &[DeviceActivity]) {
+    let batch = LogBatch {
+        journal: rand::random(),
+        start: 0,
+        end: 1,
+        logs: logs.to_vec(),
+        devices: devices.to_vec(),
+    };
+    assert_eq!(storage.store_logs(&batch).await.unwrap(), 1);
+}
+
+/// Hands events to a test, and makes answers wait while the channel is full.
+pub struct TestSink(pub mpsc::Sender<QueryEvent>);
+
+impl QuerySink for TestSink {
+    fn poll_record(&self, event: &QueryEvent, context: &mut Context<'_>) -> Poll<()> {
+        if self.0.try_send(event.clone()).is_ok() {
+            return Poll::Ready(());
+        }
+        context.waker().wake_by_ref();
+        Poll::Pending
+    }
+}
 
 pub const ANSWER: [u8; 4] = [192, 0, 2, 1];
 
