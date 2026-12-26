@@ -2,13 +2,13 @@ import { Suspense, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChartColumn, Globe, MonitorSmartphone } from "lucide-react";
-import { LoadErrorBoundary } from "@/components/LoadErrorBoundary";
+import { LoadError, LoadErrorBoundary } from "@/components/LoadErrorBoundary";
 import { PeriodFilter, type Days } from "@/components/stats/PeriodFilter";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty } from "@/components/ui/empty";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { RollingCount } from "@/components/ui/rolling-count";
-import { SkeletonRows } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { settingsQuery } from "@/api/settings";
 import {
   statsTimelineQuery,
@@ -41,15 +41,15 @@ const StatsPage = () => {
   const [days, setDays] = useState<Days | null>(null);
   const range = days ? toRange(days) : { period };
 
-  const { data: timeline } = useQuery({
+  const { data: timeline, isError: timelineFailed } = useQuery({
     ...statsTimelineQuery(range),
     placeholderData: keepPreviousData,
   });
-  const { data: topDomains } = useQuery({
+  const { data: topDomains, isError: topDomainsFailed } = useQuery({
     ...topDomainsQuery(TOP_LIMIT, range),
     placeholderData: keepPreviousData,
   });
-  const { data: topClients } = useQuery({
+  const { data: topClients, isError: topClientsFailed } = useQuery({
     ...topClientsQuery(TOP_LIMIT, range),
     placeholderData: keepPreviousData,
   });
@@ -84,13 +84,15 @@ const StatsPage = () => {
             </CardHeader>
             <CardContent>
               <div className="h-80">
+                {!timeline &&
+                  (timelineFailed ? <LoadError /> : <Skeleton className="h-full w-full" />)}
                 {timeline?.length === 0 && (
                   <Empty icon={ChartColumn} title="Aucune requête" className="h-full">
-                    Aucun appareil n'a utilisé MyDNS pendant cette période.
+                    Aucun appareil n’a utilisé MyDNS pendant cette période.
                   </Empty>
                 )}
                 <LoadErrorBoundary>
-                  <Suspense fallback={null}>
+                  <Suspense fallback={<Skeleton className="h-full w-full" />}>
                     {timeline && timeline.length > 0 && <TrafficChart timeline={timeline} />}
                   </Suspense>
                 </LoadErrorBoundary>
@@ -104,16 +106,23 @@ const StatsPage = () => {
                 <CardTitle>Top domaines</CardTitle>
               </CardHeader>
               <CardContent className={TOP_LIST}>
-                {!topDomains && <SkeletonRows count={TOP_LIMIT} className="h-5" />}
+                {!topDomains &&
+                  (topDomainsFailed ? (
+                    <LoadError />
+                  ) : (
+                    <SkeletonRows count={TOP_LIMIT} className="h-5" />
+                  ))}
                 {topDomains?.length === 0 && (
                   <Empty icon={Globe} title="Aucun domaine" className={EMPTY_LIST}>
-                    Les domaines les plus demandés de la période s'affichent ici.
+                    Les domaines les plus demandés de la période s’affichent ici.
                   </Empty>
                 )}
                 {topDomains?.map((d, i) => (
                   <div key={d.domain} className="flex items-center gap-3 text-sm">
                     <span className="w-6 text-muted-foreground">{i + 1}</span>
-                    <span className="flex-1 truncate">{d.domain}</span>
+                    <span className="flex-1 truncate" title={d.domain}>
+                      {d.domain}
+                    </span>
                     <RollingCount value={d.count} index={i} total={topDomains.length} />
                   </div>
                 ))}
@@ -124,16 +133,23 @@ const StatsPage = () => {
                 <CardTitle>Top clients</CardTitle>
               </CardHeader>
               <CardContent className={TOP_LIST}>
-                {!topClients && <SkeletonRows count={TOP_LIMIT} className="h-5" />}
+                {!topClients &&
+                  (topClientsFailed ? (
+                    <LoadError />
+                  ) : (
+                    <SkeletonRows count={TOP_LIMIT} className="h-5" />
+                  ))}
                 {topClients?.length === 0 && (
                   <Empty icon={MonitorSmartphone} title="Aucun client" className={EMPTY_LIST}>
-                    Les appareils les plus actifs de la période s'affichent ici.
+                    Les appareils les plus actifs de la période s’affichent ici.
                   </Empty>
                 )}
                 {topClients?.map((c, i) => (
                   <div key={c.ip} className="flex items-center gap-3 text-sm">
                     <span className="w-6 text-muted-foreground">{i + 1}</span>
-                    <span className="flex-1">{c.alias ?? c.ip}</span>
+                    <span className="flex-1 truncate" title={c.alias ?? c.ip}>
+                      {c.alias ?? c.ip}
+                    </span>
                     <RollingCount value={c.count} index={i} total={topClients.length} />
                   </div>
                 ))}

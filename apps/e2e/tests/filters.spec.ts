@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { login, open } from "./navigation";
 import { MyDns } from "./server";
 
@@ -136,4 +136,142 @@ test("a long list of sources scrolls in its card and only draws what is visible"
   await page.mouse.wheel(0, 100_000);
   await expect(page.getByText("Liste 299", { exact: true })).toBeInViewport({ ratio: 1 });
   expect(problems).toEqual([]);
+});
+
+test("a light theme is applied before the scripts run", async ({ page }) => {
+  await login(page, mydns.url);
+  await page.getByRole("button", { name: "Changer de thème" }).click();
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  await expect.poll(theme).toBe("light");
+  await page.route(/\.js$/, (route) => route.abort());
+  await page.reload();
+  expect(await theme()).toBe("light");
+  await expect(page.locator("#root")).toBeEmpty();
+});
+
+const smallControls = (page: Page, size: number) =>
+  page.locator("button:visible, a:visible").evaluateAll(
+    (controls, reach) =>
+      controls
+        .filter((control) => {
+          control.scrollIntoView({ block: "center" });
+          const box = control.getBoundingClientRect();
+          const x = box.x + box.width / 2;
+          const y = box.y + box.height / 2;
+          const isHit = (dx: number, dy: number) =>
+            control.contains(document.elementFromPoint(x + dx, y + dy));
+          return ![
+            isHit(-reach, 0),
+            isHit(reach - 1, 0),
+            isHit(0, -reach),
+            isHit(0, reach - 1),
+          ].every(Boolean);
+        })
+        .map((control) => control.ariaLabel ?? control.textContent),
+    size / 2,
+  );
+
+for (const [device, size, options] of [
+  ["a mouse", 40, { viewport: { width: 1280, height: 900 } }],
+  ["a finger", 44, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+] as const) {
+  test.describe(device, () => {
+    test.use(options);
+
+    test(`every button and link of a page offers ${size} pixels to ${device}`, async ({ page }) => {
+      await page.route(/\/rules\?/, (route) =>
+        route.fulfill({
+          json: [
+            {
+              _id: "0123456789abcdef01234567",
+              type: "deny",
+              pattern: "ads.example",
+              patternType: "exact",
+              comment: null,
+              enabled: true,
+              priority: 0,
+              createdAt: "2026-01-01T00:00:00.000Z",
+            },
+          ],
+        }),
+      );
+      await login(page, mydns.url);
+      for (const [path, control] of [
+        ["/", "Changer de thème"],
+        ["/requetes", "Rechercher"],
+        ["/statistiques", "Personnalisé"],
+        ["/listes", "Supprimer la liste Locale"],
+        ["/regles", "Supprimer la règle ads.example"],
+        ["/appareils", "Renommer 127.0.0.1"],
+        ["/parametres", "Sauvegarder"],
+      ] as const) {
+        await page.goto(mydns.url + path);
+        await expect(page.getByRole("button", { name: control })).toBeVisible();
+        expect(await smallControls(page, size), path).toEqual([]);
+      }
+      expect(problems).toEqual([]);
+    });
+  });
+}
+
+test("a long device name stays inside its page", async ({ page }) => {
+  const alias = "Portable_du_salon_".repeat(5);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, mydns.url);
+  await page.route(/\/devices\/[^/]+$/, async (route) => {
+    const response = await route.fetch();
+    const device: unknown = await response.json();
+    await route.fulfill({ json: Object.assign({}, device, { alias }) });
+  });
+  await page.goto(`${mydns.url}/appareils`);
+  await page.getByRole("link", { name: "Voir 127.0.0.1" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: alias })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  expect(problems).toEqual([]);
+});
+
+for (const [length, alias] of [
+  ["short", "Portable"],
+  ["long", "Portable du salon ".repeat(4).trim()],
+] as const) {
+  test(`renaming a device with a ${length} name moves nothing`, async ({ page }) => {
+    await login(page, mydns.url);
+    await page.route(/\/devices$/, async (route) => {
+      const response = await route.fetch();
+      const devices: unknown = await response.json();
+      const device: unknown = Array.isArray(devices) ? devices[0] : undefined;
+      await route.fulfill({ json: [Object.assign({}, device, { alias })] });
+    });
+    await open(page, "Appareils");
+    const row = page.getByRole("row", { name: /127\.0\.0\.1/ });
+    const rename = row.getByRole("button", { name: `Renommer ${alias}` });
+    await expect(rename).toBeVisible();
+    const before = await row.boundingBox();
+    await rename.click();
+    await expect(row.getByRole("textbox")).toHaveValue(alias);
+    expect(await row.boundingBox()).toEqual(before);
+    expect(problems).toEqual([]);
+  });
+}
+
+test("statistics that fail to load say so", async ({ page }) => {
+  await login(page, mydns.url);
+  await page.route(/\/stats\/(timeline|top)/, (route) => route.abort());
+  await page.goto(`${mydns.url}/statistiques`);
+  await expect(page.getByText("Impossible d’afficher ce contenu.")).toHaveCount(3);
+});
+
+test.describe("a phone on its side", () => {
+  test.use({ viewport: { width: 667, height: 375 }, hasTouch: true, isMobile: true });
+
+  test("the calendar fits the width of the screen", async ({ page }) => {
+    await login(page, mydns.url);
+    await page.goto(`${mydns.url}/statistiques`);
+    await page.getByRole("button", { name: "Personnalisé" }).click();
+    const calendar = page.getByRole("dialog", { name: "Choisir une période" });
+    await expect(calendar).toBeVisible();
+    const box = await calendar.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(667);
+  });
 });

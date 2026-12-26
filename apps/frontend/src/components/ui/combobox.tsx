@@ -66,7 +66,7 @@ export const Combobox = <T,>({
               <ComboboxPrimitive.Item
                 key={getKey(item)}
                 value={item}
-                className="relative flex cursor-default items-center rounded-sm py-1.5 pr-8 pl-2 text-base outline-none select-none data-highlighted:bg-muted"
+                className="relative flex min-h-10 cursor-default items-center rounded-sm py-1.5 pr-8 pl-2 text-base outline-none pointer-coarse:min-h-11 select-none data-highlighted:bg-muted"
               >
                 <span className="truncate">{getLabel(item)}</span>
                 <ComboboxPrimitive.ItemIndicator className="absolute right-2">

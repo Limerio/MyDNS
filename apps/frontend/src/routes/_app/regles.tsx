@@ -50,7 +50,7 @@ const DeleteRuleButton = ({ rule }: { rule: Rule }) => {
           <Trash2 className="size-4 text-destructive" />
         </Button>
       }
-      title="Supprimer la règle ?"
+      title={"Supprimer la règle\u00a0?"}
       acceptLabel="Supprimer"
       declineLabel="Annuler"
       onAccept={() => deleteRule.mutate(rule._id, { onSuccess: () => setOpen(false) })}
@@ -73,7 +73,7 @@ const RuleList = ({ rules, emptyTitle, emptyText }: RuleListProps) => (
     {!rules && (
       <SkeletonRows
         count={3}
-        className="h-[49px] pointer-coarse:h-[61px] border-b border-border/60"
+        className="h-[49px] border-b border-border/60 not-last:mb-2 pointer-coarse:h-[61px]"
       />
     )}
     {rules && (
@@ -96,12 +96,12 @@ const RuleList = ({ rules, emptyTitle, emptyText }: RuleListProps) => (
         <Rows className="-mb-2">
           {rules.map((r) => (
             <Row key={r._id} className="pb-2">
-              <div className="flex items-center justify-between border-b border-border/60 py-2">
-                <div>
+              <div className="flex items-center justify-between gap-4 border-b border-border/60 py-2">
+                <div className="min-w-0 wrap-anywhere">
                   <span className="text-sm">{r.pattern}</span>
                   {r.comment && <p className="text-xs text-muted-foreground">{r.comment}</p>}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <Badge variant="outline">{r.patternType}</Badge>
                   <DeleteRuleButton rule={r} />
                 </div>
@@ -165,7 +165,7 @@ const RulesPage = () => {
                   {(field) => (
                     <field.TextField
                       label="Domaine / motif"
-                      placeholder="ads.example.com ou /^ads\\./"
+                      placeholder="ads.example.com ou /^ads\./"
                     />
                   )}
                 </form.AppField>
@@ -201,7 +201,7 @@ const RulesPage = () => {
               <RuleList
                 rules={denyRules}
                 emptyTitle="Aucune règle de blocage"
-                emptyText="Ajoutez un domaine ci-dessus pour le bloquer, même s'il n'est dans aucune liste."
+                emptyText="Ajoutez un domaine ci-dessus pour le bloquer, même s’il n’est dans aucune liste."
               />
             </CardContent>
           </Card>
@@ -211,8 +211,8 @@ const RulesPage = () => {
             <CardContent className="pt-6">
               <RuleList
                 rules={allowRules}
-                emptyTitle="Aucune règle d'autorisation"
-                emptyText="Ajoutez un domaine ci-dessus pour l'autoriser, même s'il est dans une liste."
+                emptyTitle="Aucune règle d’autorisation"
+                emptyText="Ajoutez un domaine ci-dessus pour l’autoriser, même s’il est dans une liste."
               />
             </CardContent>
           </Card>

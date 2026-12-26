@@ -12,11 +12,12 @@ const buttonVariants = cva(
           "bg-primary text-primary-foreground enabled:hover:bg-primary-hover enabled:hover:shadow-(--glow-violet)",
         destructive: "border-destructive text-destructive enabled:hover:bg-destructive/8",
         outline: "border-control enabled:hover:bg-muted",
-        ghost: "text-bright hover:bg-muted",
+        ghost: "text-bright not-disabled:hover:bg-muted",
       },
       size: {
-        default: "motion-safe:enabled:hover:scale-[1.03] motion-safe:enabled:active:scale-[0.97]",
-        icon: "size-8 rounded-sm px-0 text-foreground pointer-coarse:size-11",
+        default:
+          "motion-safe:enabled:hover:scale-[1.03] motion-safe:enabled:active:scale-[0.97] [&_svg:first-child]:-ml-0.5",
+        icon: "hit-area size-8 rounded-sm px-0 text-foreground [--hit-x:5px] [--hit-y:5px] motion-safe:not-disabled:active:scale-[0.97] pointer-coarse:size-11 pointer-coarse:[--hit-x:0px] pointer-coarse:[--hit-y:0px]",
       },
     },
     defaultVariants: { variant: "default", size: "default" },

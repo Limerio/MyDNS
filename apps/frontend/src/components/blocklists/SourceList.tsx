@@ -2,7 +2,7 @@ import { useRef } from "react";
 import type { BlocklistSource, SyncStatus } from "@mydns/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ShieldOff, Trash2, TriangleAlert } from "lucide-react";
+import { Plus, ShieldOff, Trash2, TriangleAlert } from "lucide-react";
 import { LoadError } from "@/components/LoadErrorBoundary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Empty } from "@/components/ui/empty";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { deleteBlocklistSourceMutation, updateBlocklistSourceMutation } from "@/api/blocklists";
-import { cn, formatEntries, splitSourceUrl } from "@/lib/utils";
+import { cn, formatCount, splitSourceUrl } from "@/lib/utils";
 
 const SYNC_STATUS = {
   ok: { variant: "soft", label: "À jour" },
@@ -48,7 +48,7 @@ const SourceRow = ({ source }: { source: BlocklistSource }) => {
         </div>
         <SourceUrl url={source.url} />
         <p className="text-xs text-muted-foreground">
-          {source.format} · {formatEntries(source.entryCount)}
+          {source.format} · {formatCount(source.entryCount, "entrée", "entrées")}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
@@ -74,9 +74,10 @@ const SourceRow = ({ source }: { source: BlocklistSource }) => {
 interface SourceListProps {
   sources: BlocklistSource[] | undefined;
   failed: boolean;
+  onAdd: () => void;
 }
 
-export const SourceList = ({ sources, failed }: SourceListProps) => {
+export const SourceList = ({ sources, failed, onAdd }: SourceListProps) => {
   "use no memo";
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -101,7 +102,16 @@ export const SourceList = ({ sources, failed }: SourceListProps) => {
           <SkeletonRows count={2} className="h-[103px] border-b border-border/60" />
         ))}
       {sources?.length === 0 && (
-        <Empty icon={ShieldOff} title="Aucune liste de blocage" className="h-full">
+        <Empty
+          icon={ShieldOff}
+          title="Aucune liste de blocage"
+          className="h-full"
+          action={
+            <Button variant="outline" onClick={onAdd}>
+              <Plus /> Ajouter une liste
+            </Button>
+          }
+        >
           Ajoutez une liste pour bloquer les publicités et les traqueurs.
         </Empty>
       )}

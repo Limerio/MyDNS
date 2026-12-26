@@ -23,7 +23,7 @@ import {
   queryLogQuery,
   type LogOrder,
 } from "@/api/queryLog";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatCount, formatDate } from "@/lib/utils";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useScrollTop } from "@/lib/useScrollTop";
 
@@ -109,7 +109,9 @@ const QueriesPage = () => {
         <div data-sky-quiet>
           <h1 className="text-3xl font-bold">Requêtes DNS</h1>
           {data ? (
-            <p className="text-muted-foreground">{data.total} requêtes enregistrées</p>
+            <p className="text-muted-foreground">
+              {formatCount(data.total, "requête enregistrée", "requêtes enregistrées")}
+            </p>
           ) : (
             <SkeletonRows count={1} className="h-6.5 w-56" />
           )}
@@ -126,7 +128,7 @@ const QueriesPage = () => {
                 <Trash2 className="size-4" /> Purger les logs
               </Button>
             }
-            title="Purger les logs ?"
+            title={"Purger les logs\u00a0?"}
             acceptLabel="Supprimer"
             declineLabel="Annuler"
             onAccept={() => purge.mutate(undefined, { onSuccess: () => setPurgeOpen(false) })}
@@ -201,7 +203,7 @@ const QueriesPage = () => {
         <CardContent className="flex min-h-0 flex-1 flex-col px-4 md:px-6">
           <div
             className={cn(
-              "hidden gap-2 border-b border-border pb-2 text-xs text-muted-foreground md:grid",
+              "hidden gap-2 border-b border-border pb-2.5 text-xs text-muted-foreground md:grid",
               COLUMNS,
             )}
           >
@@ -245,7 +247,7 @@ const QueriesPage = () => {
                 </Empty>
               ) : (
                 <Empty icon={List} title="Aucune requête enregistrée" className="h-full">
-                  L'historique se remplit dès qu'un appareil utilise MyDNS comme serveur DNS.
+                  L’historique se remplit dès qu’un appareil utilise MyDNS comme serveur DNS.
                 </Empty>
               ))}
             <div style={{ height: `${virtualizer.getTotalSize()}px`, position: "relative" }}>

@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, X } from "lucide-react";
 import { ErrorNotice } from "@/components/layout/ErrorNotice";
+import { cn } from "@/lib/utils";
 
 interface DangerDialogProps {
   open: boolean;
@@ -18,7 +19,7 @@ interface DangerDialogProps {
 const ACTION =
   "group focus-ring flex min-w-22 cursor-pointer flex-col items-center gap-2 rounded-sm p-1 font-event-text text-base/5 font-bold tracking-[0.06em] uppercase disabled:cursor-not-allowed disabled:opacity-45";
 const ROUND =
-  "grid size-12 place-items-center rounded-full border-2 transition-colors [&_svg]:size-5.5 [&_svg]:stroke-3";
+  "grid size-12 place-items-center rounded-full border-2 transition-[background-color,scale] duration-150 ease-out motion-safe:group-enabled:group-active:scale-[0.97] [&_svg]:size-5.5 [&_svg]:stroke-3";
 
 export const DangerDialog = ({
   open,
@@ -56,14 +57,17 @@ export const DangerDialog = ({
           <div className="flex justify-evenly px-6 pt-4 pb-6">
             <button type="button" className={ACTION} disabled={pending} onClick={onAccept}>
               <span
-                className={`${ROUND} border-destructive bg-destructive text-primary-foreground`}
+                className={cn(
+                  ROUND,
+                  "border-destructive bg-destructive text-primary-foreground group-enabled:group-hover:bg-destructive/85",
+                )}
               >
                 <Check />
               </span>
               {acceptLabel}
             </button>
             <DialogPrimitive.Close ref={declineRef} className={ACTION}>
-              <span className={`${ROUND} border-control group-hover:bg-muted`}>
+              <span className={cn(ROUND, "border-control group-hover:bg-muted")}>
                 <X />
               </span>
               {declineLabel}

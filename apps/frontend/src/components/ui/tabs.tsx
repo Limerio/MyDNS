@@ -61,7 +61,7 @@ const TabsTrigger = ({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "focus-ring relative inline-flex h-full cursor-pointer items-center justify-center rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-250 hover:text-foreground disabled:pointer-events-none disabled:opacity-45 data-[state=active]:text-bright",
+        "focus-ring hit-area inline-flex h-full cursor-pointer items-center justify-center rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-250 hover:text-foreground disabled:pointer-events-none disabled:opacity-45 data-[state=active]:text-bright [--hit-y:5px]",
         className,
       )}
       value={value}
@@ -84,7 +84,9 @@ const TabsContent = ({
   className,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Content>) => {
-  return <TabsPrimitive.Content className={cn("flex-1 outline-none", className)} {...props} />;
+  return (
+    <TabsPrimitive.Content className={cn("flex-1 focus-ring rounded-lg", className)} {...props} />
+  );
 };
 
 export { Tabs, TabsList, TabsTrigger, TabsContent };

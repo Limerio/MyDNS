@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { formatEntries, splitSourceUrl } from "./utils";
+import { formatCount, splitSourceUrl } from "./utils";
 
 test.each([
   [0, "0 entrée"],
@@ -7,7 +7,7 @@ test.each([
   [2, "2 entrées"],
   [1_000_000, "1\u202f000\u202f000 entrées"],
 ])("%d entries read %j", (count, text) => {
-  expect(formatEntries(count)).toBe(text);
+  expect(formatCount(count, "entrée", "entrées")).toBe(text);
 });
 
 test.each([

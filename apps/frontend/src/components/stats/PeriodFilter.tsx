@@ -33,7 +33,7 @@ interface PeriodFilterProps {
 export const PeriodFilter = ({ days, onDaysChange }: PeriodFilterProps) => {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DateRange | undefined>();
-  const wide = useMediaQuery("(width >= 40rem)");
+  const wide = useMediaQuery("(width >= 45rem)");
   const [today, setToday] = useState(() => new Date());
   const chosen = draft?.from && { from: draft.from, to: draft.to ?? draft.from };
 

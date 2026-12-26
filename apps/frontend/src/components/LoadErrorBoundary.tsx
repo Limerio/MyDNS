@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 export const LoadError = () => {
   return (
     <div role="alert" className="flex flex-col items-start gap-3">
-      <p className="text-muted-foreground">Impossible d'afficher ce contenu.</p>
+      <p className="text-muted-foreground">Impossible d’afficher ce contenu.</p>
       <Button variant="outline" onClick={() => window.location.reload()}>
         Recharger la page
       </Button>

@@ -34,8 +34,8 @@ const DeviceDetailPage = () => {
             <ArrowLeft className="size-4" />
           </Link>
         </Button>
-        <div data-sky-quiet>
-          <h1 className="flex min-h-10 items-center text-3xl font-bold">
+        <div className="min-w-0" data-sky-quiet>
+          <h1 className="flex min-h-10 items-center text-3xl font-bold wrap-anywhere">
             {device ? (device.alias ?? device.ip) : <Skeleton className="h-6 w-48" />}
           </h1>
           <p className="text-sm text-muted-foreground">{device?.ip ?? "—"}</p>
@@ -111,7 +111,7 @@ const DeviceDetailPage = () => {
       </Card>
 
       {device && device.tags.length > 0 && (
-        <div className="flex gap-2" data-sky-quiet>
+        <div className="flex flex-wrap gap-2" data-sky-quiet>
           {device.tags.map((tag) => (
             <Badge key={tag} variant="outline">
               {tag}

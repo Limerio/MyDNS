@@ -173,13 +173,13 @@ test("settings are saved and applied, and the cache can be flushed", async ({ pa
   await expect.poll(() => mydns.resolve("ads.example")).toBe("0.0.0.0");
   await page.getByRole("button", { name: "Sauvegarder" }).click();
 
-  const cache = page.getByText(/^\d+ \/ 10000$/);
+  const cache = page.getByText(/^\d+ \/ 10\s000$/);
   await expect(cache).toBeVisible();
   const flushed = page.waitForResponse(/cache\/flush/);
   await page.getByRole("button", { name: "Vider le cache DNS" }).click();
   await flushed;
   await page.reload();
-  await expect(cache).toHaveText("0 / 10000");
+  await expect(cache).toHaveText(/^0 \/ 10\s000$/);
   expect(problems).toEqual([]);
 });
 
@@ -225,7 +225,7 @@ test("a page whose code cannot be fetched leaves the navigation usable", async (
   await login(page, mydns.url);
   await page.route(/regles-.*\.js$/, (route) => route.abort());
   await page.getByRole("link", { name: "Règles" }).click();
-  await expect(page.getByRole("alert")).toContainText("Impossible d'afficher ce contenu.");
+  await expect(page.getByRole("alert")).toContainText("Impossible d’afficher ce contenu.");
   await open(page, "Appareils");
   await expect(page.getByRole("alert")).toHaveCount(0);
 

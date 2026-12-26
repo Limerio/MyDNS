@@ -28,7 +28,7 @@ export const SortButton = ({ column, label, order, onChange }: SortButtonProps) 
     <button
       type="button"
       className={cn(
-        "focus-ring group -my-1 inline-flex cursor-pointer items-center gap-1 justify-self-start rounded-sm py-1 transition-colors hover:text-foreground",
+        "focus-ring hit-area group -my-1 inline-flex cursor-pointer items-center gap-1 justify-self-start rounded-sm py-1 transition-colors hover:text-foreground [--hit-y:7px] pointer-coarse:[--hit-y:9px]",
         current && "text-bright",
       )}
       onClick={() =>

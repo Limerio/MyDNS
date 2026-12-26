@@ -9,6 +9,7 @@ import { useAppForm } from "@/components/form/useAppForm";
 import { Button } from "@/components/ui/button";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { changePasswordMutation } from "@/api/auth";
@@ -19,7 +20,7 @@ import {
   updateSettingsMutation,
 } from "@/api/settings";
 import { passwordSchema, settingsSchema } from "@/lib/schemas";
-import { formatBytes, formatUptime } from "@/lib/utils";
+import { formatBytes, formatNumber, formatUptime } from "@/lib/utils";
 
 const BLOCK_RESPONSES = [
   { value: "null_ip", label: "0.0.0.0 (null IP)" },
@@ -111,12 +112,15 @@ const SettingsPage = () => {
                 </div>
                 <div className="flex items-center justify-between">
                   <Label htmlFor="log-blocked-only">Logger uniquement les bloquées</Label>
-                  <Switch
-                    id="log-blocked-only"
-                    disabled={!settings}
-                    checked={settings?.logBlockedOnly ?? false}
-                    onCheckedChange={(v) => updateSettings.mutate({ logBlockedOnly: v })}
-                  />
+                  {settings ? (
+                    <Switch
+                      id="log-blocked-only"
+                      checked={settings.logBlockedOnly}
+                      onCheckedChange={(v) => updateSettings.mutate({ logBlockedOnly: v })}
+                    />
+                  ) : (
+                    <Skeleton className="h-6 w-11 rounded-full" />
+                  )}
                 </div>
                 <settingsForm.AppField name="logRetentionDays">
                   {(field) => (
@@ -224,9 +228,13 @@ const SettingsPage = () => {
                 {system ? formatBytes(system.memoryUsage.rss) : "—"}
               </SystemRow>
               <SystemRow label="Cache DNS">
-                {system ? `${system.cache.size} / ${system.cache.maxEntries}` : "—"}
+                {system
+                  ? `${formatNumber(system.cache.size)} / ${formatNumber(system.cache.maxEntries)}`
+                  : "—"}
               </SystemRow>
-              <SystemRow label="Requêtes totales">{system?.dns.queriesTotal ?? "—"}</SystemRow>
+              <SystemRow label="Requêtes totales">
+                {system ? formatNumber(system.dns.queriesTotal) : "—"}
+              </SystemRow>
             </CardContent>
           </Card>
         </div>

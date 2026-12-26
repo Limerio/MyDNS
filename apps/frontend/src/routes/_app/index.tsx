@@ -25,7 +25,7 @@ const DashboardPage = () => {
     <div className="w-full space-y-6">
       <div data-sky-quiet>
         <h1 className="text-3xl font-bold">Tableau de bord</h1>
-        <p className="text-muted-foreground">Vue d'ensemble du filtrage DNS</p>
+        <p className="text-muted-foreground">Vue d’ensemble du filtrage DNS</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -70,7 +70,7 @@ const DashboardPage = () => {
                 (timelineFailed ? <LoadError /> : <Skeleton className="h-full w-full" />)}
               {timeline?.length === 0 && (
                 <Empty icon={ChartLine} title="Aucune requête en 24 heures" className="h-full">
-                  Le graphique se remplit dès qu'un appareil utilise MyDNS comme serveur DNS.
+                  Le graphique se remplit dès qu’un appareil utilise MyDNS comme serveur DNS.
                 </Empty>
               )}
               {timeline && timeline.length > 0 && (
@@ -100,7 +100,7 @@ const DashboardPage = () => {
                 ))}
               {topBlocked?.length === 0 && (
                 <Empty icon={ShieldCheck} title="Aucun domaine bloqué" className="h-80">
-                  Les domaines bloqués ces dernières 24 heures s'affichent ici.
+                  Les domaines bloqués ces dernières 24 heures s’affichent ici.
                 </Empty>
               )}
               {topBlocked?.map((item, i) => (

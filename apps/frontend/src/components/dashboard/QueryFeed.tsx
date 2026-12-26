@@ -21,7 +21,7 @@ export const QueryFeed = () => {
           {queries.length === 0 &&
             (connected ? (
               <Empty icon={Radio} title="En attente de requêtes" className="h-full">
-                Elles s'affichent ici dès qu'un appareil utilise MyDNS comme serveur DNS.
+                Elles s’affichent ici dès qu’un appareil utilise MyDNS comme serveur DNS.
               </Empty>
             ) : (
               <Empty icon={Unplug} title="Connexion au flux en direct…" className="h-full" />

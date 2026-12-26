@@ -42,7 +42,7 @@ const LoginPage = () => {
                 {login.error && <ErrorText>{login.error.message}</ErrorText>}
               </p>
               <form.SubmitButton
-                className="w-full motion-safe:hover:scale-[1.01]"
+                className="w-full motion-safe:enabled:hover:scale-[1.01]"
                 disabled={login.isPending}
                 onMouseEnter={prefetchDashboard}
                 onFocus={prefetchDashboard}

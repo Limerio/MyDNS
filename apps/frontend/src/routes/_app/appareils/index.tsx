@@ -12,7 +12,7 @@ import { Empty } from "@/components/ui/empty";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { devicesQuery, updateDeviceMutation } from "@/api/devices";
 import { aliasSchema } from "@/lib/schemas";
-import { formatDate, formatNumber } from "@/lib/utils";
+import { cn, formatCount, formatDate, formatNumber } from "@/lib/utils";
 
 const ALIAS_FORM_ID = "device-alias";
 
@@ -31,9 +31,11 @@ const AliasForm = ({ device, onSave }: AliasFormProps) => {
 
   return (
     <form.AppForm>
-      <form.Form id={ALIAS_FORM_ID}>
+      <form.Form id={ALIAS_FORM_ID} className="-my-1">
         <form.AppField name="alias">
-          {(field) => <field.TextField label="Alias" hideLabel maxLength={100} className="w-40" />}
+          {(field) => (
+            <field.TextField label="Alias" hideLabel maxLength={100} className="max-w-40" />
+          )}
         </form.AppField>
       </form.Form>
     </form.AppForm>
@@ -55,7 +57,9 @@ const DevicesPage = () => {
       <div data-sky-quiet>
         <h1 className="text-3xl font-bold">Appareils</h1>
         {devices ? (
-          <p className="text-muted-foreground">{devices.length} appareils détectés sur le réseau</p>
+          <p className="text-muted-foreground">
+            {formatCount(devices.length, "appareil détecté", "appareils détectés")} sur le réseau
+          </p>
         ) : (
           <SkeletonRows count={1} className="h-6.5" />
         )}
@@ -68,7 +72,7 @@ const DevicesPage = () => {
         <CardContent className="min-h-74.5 overflow-x-auto">
           {devices?.length === 0 && (
             <Empty icon={MonitorSmartphone} title="Aucun appareil détecté" className="h-68.5">
-              Configurez MyDNS comme serveur DNS sur votre box ou sur un appareil. Il s'affiche ici
+              Configurez MyDNS comme serveur DNS sur votre box ou sur un appareil. Il s’affiche ici
               dès sa première requête.
             </Empty>
           )}
@@ -83,7 +87,7 @@ const DevicesPage = () => {
                 <th className="pb-2 w-28 pr-4">Requêtes</th>
                 <th className="pb-2 w-28 pr-4">Bloquées</th>
                 <th className="pb-2 w-44 pr-4">Dernière activité</th>
-                <th className="w-32 pb-2">Actions</th>
+                <th className="w-36 pb-2">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -101,12 +105,20 @@ const DevicesPage = () => {
               {devices?.map((d) => (
                 <tr key={d._id} className="border-b border-border/60">
                   <td className="py-2 pr-4 break-all">{d.ip}</td>
-                  <td className="py-2 pr-4">
-                    {editingId === d._id ? (
-                      <AliasForm device={d} onSave={(alias) => handleSave(d._id, alias)} />
-                    ) : (
-                      (d.alias ?? <span className="text-muted-foreground">—</span>)
-                    )}
+                  <td className="py-2 pr-4 wrap-anywhere">
+                    <div className="grid grid-cols-[minmax(0,1fr)] items-center *:col-start-1 *:row-start-1">
+                      <span
+                        className={cn(
+                          !d.alias && "text-muted-foreground",
+                          editingId === d._id && "invisible",
+                        )}
+                      >
+                        {d.alias ?? "—"}
+                      </span>
+                      {editingId === d._id && (
+                        <AliasForm device={d} onSave={(alias) => handleSave(d._id, alias)} />
+                      )}
+                    </div>
                   </td>
                   <td className="py-2 pr-4">{formatNumber(d.queryCount)}</td>
                   <td className="py-2 pr-4">
@@ -114,7 +126,7 @@ const DevicesPage = () => {
                   </td>
                   <td className="py-2 pr-4 text-muted-foreground">{formatDate(d.lastSeen)}</td>
                   <td className="py-2">
-                    <div className="flex gap-1">
+                    <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -126,7 +138,7 @@ const DevicesPage = () => {
                         </Link>
                       </Button>
                       {editingId === d._id ? (
-                        <Button key="save" type="submit" form={ALIAS_FORM_ID}>
+                        <Button key="save" type="submit" form={ALIAS_FORM_ID} className="-my-1">
                           Sauver
                         </Button>
                       ) : (

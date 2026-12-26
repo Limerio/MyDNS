@@ -121,7 +121,7 @@ const BlocklistsPage = () => {
           <CardTitle>Sources</CardTitle>
         </CardHeader>
         <CardContent className="flex min-h-0 flex-1 flex-col">
-          <SourceList sources={sources} failed={sourcesFailed} />
+          <SourceList sources={sources} failed={sourcesFailed} onAdd={() => setShowForm(true)} />
         </CardContent>
       </Card>
     </div>

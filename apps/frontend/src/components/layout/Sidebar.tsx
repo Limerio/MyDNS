@@ -124,7 +124,7 @@ export const MobileNav = () => {
             <Button
               variant="ghost"
               size="icon"
-              className="absolute top-3.5 right-4"
+              className="absolute top-3.5 right-4 pointer-coarse:top-2"
               aria-label="Fermer le menu"
             >
               <X />

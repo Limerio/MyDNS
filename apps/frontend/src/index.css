@@ -158,6 +158,7 @@
   --text-base--line-height: 1.625rem;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
+  --text-2xl--letter-spacing: -0.01em;
   --text-3xl: 2rem;
   --text-3xl--line-height: 2.5rem;
   --text-3xl--letter-spacing: -0.01em;
@@ -175,12 +176,28 @@
   body {
     @apply bg-background text-foreground font-sans font-medium antialiased;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
 @utility focus-ring {
   &:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
+  }
+}
+
+/* Grows what can be clicked around a small control, by --hit-x and --hit-y, without moving anything.
+   Measured from inside the border of the control. */
+@utility hit-area {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--hit-y, 0px) * -1) calc(var(--hit-x, 0px) * -1);
   }
 }
 

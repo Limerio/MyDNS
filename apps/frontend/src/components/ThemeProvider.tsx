@@ -25,10 +25,9 @@ const revealFrom = (source: Element) => {
 };
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const [theme, setTheme] = useState<Theme>(() => {
-    const stored = localStorage.getItem("mydns_theme");
-    return stored === "light" ? "light" : "dark";
-  });
+  const [theme, setTheme] = useState<Theme>(() =>
+    document.documentElement.dataset.theme === "light" ? "light" : "dark",
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

@@ -11,8 +11,8 @@ const timeFormatter = new Intl.DateTimeFormat("fr-FR", { timeStyle: "medium" });
 
 export const formatNumber = (n: number): string => numberFormatter.format(n);
 
-export const formatEntries = (n: number): string =>
-  `${formatNumber(n)} ${pluralRules.select(n) === "one" ? "entrée" : "entrées"}`;
+export const formatCount = (n: number, one: string, other: string): string =>
+  `${formatNumber(n)} ${pluralRules.select(n) === "one" ? one : other}`;
 
 export const splitSourceUrl = (url: string): { folder: string; file: string } => {
   const { protocol, host, pathname, search } = new URL(url);
