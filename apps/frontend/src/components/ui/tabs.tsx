@@ -42,7 +42,7 @@ const TabsList = ({ className, ...props }: React.ComponentProps<typeof TabsPrimi
   return (
     <TabsPrimitive.List
       className={cn(
-        "isolate inline-flex h-12 items-center justify-center gap-1 self-start rounded-md border bg-card p-1 text-muted-foreground",
+        "isolate inline-flex h-12 items-center justify-center gap-1 self-start rounded-md border bg-card p-1 text-muted-foreground max-sm:flex max-sm:w-full",
         className,
       )}
       {...props}
@@ -61,7 +61,7 @@ const TabsTrigger = ({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "focus-ring hit-area inline-flex h-full cursor-pointer items-center justify-center rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-250 hover:text-foreground disabled:pointer-events-none disabled:opacity-45 data-[state=active]:text-bright [--hit-y:5px]",
+        "focus-ring hit-area inline-flex h-full cursor-pointer items-center justify-center rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-250 hover:text-foreground active:text-foreground max-sm:flex-1 max-sm:px-1 disabled:pointer-events-none disabled:opacity-45 data-[state=active]:text-bright [--hit-y:5px]",
         className,
       )}
       value={value}

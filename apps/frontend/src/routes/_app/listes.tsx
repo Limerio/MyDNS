@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { SwapText } from "@/components/ui/swap-text";
 import { ConfirmLabel } from "@/components/ui/confirm-label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ErrorNotice } from "@/components/layout/ErrorNotice";
 import {
   blocklistSourcesQuery,
   blocklistStatusQuery,
@@ -64,14 +63,15 @@ const BlocklistsPage = () => {
             </DialogTrigger>
             <DialogContent aria-describedby={undefined}>
               <DialogTitle>Ajouter une liste</DialogTitle>
-              <ErrorNotice />
               <form.AppForm>
                 <form.Form className="mt-6 space-y-4">
                   <form.AppField name="name">
                     {(field) => <field.TextField label="Nom" placeholder="Ma liste" />}
                   </form.AppField>
                   <form.AppField name="url">
-                    {(field) => <field.TextField label="URL" placeholder="https://…" />}
+                    {(field) => (
+                      <field.VerbatimField label="URL" placeholder="https://…" inputMode="url" />
+                    )}
                   </form.AppField>
                   <form.SubmitButton className="mt-2" disabled={createSource.isPending}>
                     Créer
@@ -92,7 +92,7 @@ const BlocklistsPage = () => {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <StatCard
           title="Entrées des listes"
           value={status?.entryCount}
@@ -113,6 +113,7 @@ const BlocklistsPage = () => {
           failed={statusFailed}
           detail={status?.lastSyncAt ? formatDay(status.lastSyncAt) : "aucune pour le moment"}
           icon={Clock}
+          className="max-sm:col-span-2"
         />
       </div>
 

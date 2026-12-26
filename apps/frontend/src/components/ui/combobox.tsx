@@ -61,12 +61,12 @@ export const Combobox = <T,>({
           <ComboboxPrimitive.Empty className="px-3 py-2 text-sm text-muted-foreground empty:hidden">
             {emptyLabel}
           </ComboboxPrimitive.Empty>
-          <ComboboxPrimitive.List className="max-h-[min(20rem,var(--available-height))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0">
+          <ComboboxPrimitive.List className="max-h-[min(20rem,var(--available-height))] scroll-py-1 overflow-y-auto overscroll-contain p-1 data-empty:p-0">
             {(item: T) => (
               <ComboboxPrimitive.Item
                 key={getKey(item)}
                 value={item}
-                className="relative flex min-h-10 cursor-default items-center rounded-sm py-1.5 pr-8 pl-2 text-base outline-none pointer-coarse:min-h-11 select-none data-highlighted:bg-muted"
+                className="relative flex min-h-10 cursor-default items-center rounded-sm py-1.5 pr-8 pl-2 text-base outline-none pointer-coarse:min-h-11 select-none active:bg-muted data-highlighted:bg-muted"
               >
                 <span className="truncate">{getLabel(item)}</span>
                 <ComboboxPrimitive.ItemIndicator className="absolute right-2">

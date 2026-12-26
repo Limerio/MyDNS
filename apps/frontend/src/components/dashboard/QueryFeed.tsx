@@ -31,7 +31,10 @@ export const QueryFeed = () => {
               key={q.id}
               className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 py-2 sm:grid-cols-[minmax(0,3fr)_6.5rem_minmax(0,1fr)_4.5rem]"
             >
-              <span className="truncate" title={q.domain}>
+              <span
+                className="truncate max-sm:wrap-anywhere max-sm:whitespace-normal"
+                title={q.domain}
+              >
                 {q.domain}
               </span>
               <span className="justify-self-end sm:justify-self-start">

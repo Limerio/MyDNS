@@ -11,19 +11,29 @@ interface StatCardProps {
   failed: boolean;
   detail?: string | { value: number | undefined; prefix?: string; suffix?: string };
   icon: LucideIcon;
+  className?: string;
 }
 
-export const StatCard = ({ title, value, failed, detail, icon: Icon }: StatCardProps) => {
+export const StatCard = ({
+  title,
+  value,
+  failed,
+  detail,
+  icon: Icon,
+  className,
+}: StatCardProps) => {
   const missing = value === undefined;
 
   return (
-    <Card className="gap-3">
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+    <Card className={cn("gap-3 max-sm:gap-1", className)}>
+      <CardHeader className="flex flex-row items-center justify-between max-sm:px-3 max-sm:pt-4">
+        <CardTitle className="text-sm font-medium text-muted-foreground max-sm:text-xs">
+          {title}
+        </CardTitle>
         <Icon className="size-4 shrink-0 text-bright" aria-hidden />
       </CardHeader>
-      <CardContent>
-        <div className="relative flex h-12 items-center text-3xl font-bold">
+      <CardContent className="max-sm:px-3 max-sm:pb-3">
+        <div className="relative flex h-12 items-center text-3xl font-bold max-sm:h-10 max-sm:text-2xl">
           {typeof value === "string" ? (
             value
           ) : (

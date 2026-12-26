@@ -79,7 +79,7 @@ const NavLinks = ({ onNavigate }: { onNavigate?: () => void }) => {
             if (pointerType === "touch") return;
             setHover(({ shown }) => ({ index, shown: true, glides: shown }));
           }}
-          className={`${LINK_HEIGHT} flex focus-ring items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors duration-150 ease-[ease]`}
+          className={`${LINK_HEIGHT} flex focus-ring items-center gap-3 rounded-md px-3 text-sm font-semibold transition-colors duration-150 ease-[ease] active:bg-muted/50`}
           activeProps={{
             className: "text-bright",
           }}
@@ -97,7 +97,7 @@ const NavLinks = ({ onNavigate }: { onNavigate?: () => void }) => {
 
 export const Sidebar = () => {
   return (
-    <aside className="sticky top-22 ml-4 hidden w-60 shrink-0 self-start rounded-lg border bg-card/90 p-3 shadow-(--shadow-card) lg:block xl:ml-16">
+    <aside className="sticky top-(--below-navbar) ml-4 hidden w-60 shrink-0 self-start rounded-lg border bg-card/90 p-3 shadow-(--shadow-card) lg:block xl:ml-16">
       <NavLinks />
     </aside>
   );
@@ -116,7 +116,7 @@ export const MobileNav = () => {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-background/80 duration-300 ease-drawer data-[state=open]:animate-in data-[state=open]:fade-in data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:duration-200 lg:hidden" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="fixed inset-y-4 left-4 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto rounded-lg border bg-popover p-4 duration-300 ease-drawer data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 motion-safe:data-[state=open]:slide-in-from-left motion-safe:data-[state=closed]:slide-out-to-left motion-reduce:data-[state=open]:fade-in motion-reduce:data-[state=closed]:fade-out lg:hidden"
+          className="fixed top-[calc(1rem+var(--safe-top))] bottom-[calc(1rem+var(--safe-bottom))] left-[calc(1rem+var(--safe-left))] z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-4 duration-300 ease-drawer data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 motion-safe:data-[state=open]:slide-in-from-left motion-safe:data-[state=closed]:slide-out-to-left motion-reduce:data-[state=open]:fade-in motion-reduce:data-[state=closed]:fade-out lg:hidden"
         >
           <Dialog.Title className="px-3 text-xl font-bold">Navigation</Dialog.Title>
           <NavLinks onNavigate={() => setOpen(false)} />

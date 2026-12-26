@@ -24,6 +24,7 @@ import {
   type LogOrder,
 } from "@/api/queryLog";
 import { cn, formatCount, formatDate } from "@/lib/utils";
+import { isTouchFirst } from "@/lib/touch";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useScrollTop } from "@/lib/useScrollTop";
 
@@ -45,7 +46,7 @@ const ORDERS: readonly { value: string; label: string; order: LogOrder }[] = [
   { label: "Plus rapides", order: { sort: "responseTimeMs", direction: "asc" } as const },
 ].map((option) => ({ ...option, value: `${option.order.sort} ${option.order.direction}` }));
 const ROW_HEIGHT = { phone: 64, wide: 40 };
-const ROW_CLASS = "h-16 border-b border-border/60 md:h-10";
+const ROW_CLASS = "min-h-16 border-b border-border/60 max-md:py-2 md:h-10 md:min-h-0";
 
 const QueriesPage = () => {
   "use no memo";
@@ -70,6 +71,7 @@ const QueriesPage = () => {
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
+    getItemKey: (index) => items[index]._id,
     estimateSize: () => rowHeight,
     overscan: 10,
   });
@@ -79,6 +81,9 @@ const QueriesPage = () => {
     defaultValues: { domain: "" },
     onSubmit: ({ value }) => {
       setDomain(value.domain);
+      if (isTouchFirst() && document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
       setPage(1);
     },
   });
@@ -145,10 +150,12 @@ const QueriesPage = () => {
             <InputGroup>
               <searchForm.AppField name="domain">
                 {(field) => (
-                  <field.TextField
+                  <field.VerbatimField
                     label="Filtrer par domaine"
                     hideLabel
                     placeholder="Filtrer par domaine…"
+                    inputMode="url"
+                    enterKeyHint="search"
                     className={INPUT_GROUP_INPUT}
                   />
                 )}
@@ -226,7 +233,7 @@ const QueriesPage = () => {
           <div
             ref={parentRef}
             className={cn(
-              "h-[520px] overflow-auto md:h-auto md:min-h-0 md:flex-1 transition-opacity duration-150 ease-out",
+              "h-[min(520px,65svh)] overflow-auto md:h-auto md:min-h-0 md:flex-1 transition-opacity duration-150 ease-out",
               isPlaceholderData && "opacity-60 delay-100",
             )}
           >
@@ -256,6 +263,8 @@ const QueriesPage = () => {
                 return (
                   <div
                     key={q._id}
+                    ref={virtualizer.measureElement}
+                    data-index={row.index}
                     className={cn(
                       "absolute left-0 flex w-full flex-col justify-center gap-1 text-sm md:grid md:items-center md:gap-2",
                       COLUMNS,
@@ -264,10 +273,13 @@ const QueriesPage = () => {
                     style={{ transform: `translateY(${row.start}px)` }}
                   >
                     <div className="flex items-center justify-between gap-2 md:contents">
-                      <span className="truncate md:order-2" title={q.domain}>
+                      <span
+                        className="min-w-0 wrap-anywhere md:order-2 md:truncate"
+                        title={q.domain}
+                      >
                         {q.domain}
                       </span>
-                      <span className="md:order-4">
+                      <span className="shrink-0 md:order-4">
                         <ActionBadge action={q.action} />
                       </span>
                     </div>

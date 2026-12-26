@@ -11,7 +11,7 @@ export const Header = () => {
   const connected = useLiveStore((s) => s.connected);
 
   return (
-    <header className="sticky top-4 z-50 mx-4 flex h-14 items-center justify-between rounded-lg border border-control/75 bg-background/88 px-4 shadow-(--shadow-navbar) backdrop-blur-[40px] sm:px-6 xl:mx-16">
+    <header className="sticky top-[calc(1rem+var(--safe-top))] z-50 mx-4 flex h-14 items-center justify-between rounded-lg border border-control/75 bg-background/88 px-4 shadow-(--shadow-navbar) backdrop-blur-[40px] sm:px-6 xl:mx-16">
       <div className="flex items-center gap-2">
         <MobileNav />
         <span className="text-xl font-bold tracking-[-0.02em] text-bright sm:text-2xl">MyDNS</span>

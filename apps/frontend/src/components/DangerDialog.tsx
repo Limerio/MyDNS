@@ -59,7 +59,7 @@ export const DangerDialog = ({
               <span
                 className={cn(
                   ROUND,
-                  "border-destructive bg-destructive text-primary-foreground group-enabled:group-hover:bg-destructive/85",
+                  "border-destructive bg-destructive text-primary-foreground group-enabled:group-hover:bg-destructive/85 group-enabled:group-active:bg-destructive/85",
                 )}
               >
                 <Check />
@@ -67,7 +67,9 @@ export const DangerDialog = ({
               {acceptLabel}
             </button>
             <DialogPrimitive.Close ref={declineRef} className={ACTION}>
-              <span className={cn(ROUND, "border-control group-hover:bg-muted")}>
+              <span
+                className={cn(ROUND, "border-control group-hover:bg-muted group-active:bg-muted")}
+              >
                 <X />
               </span>
               {declineLabel}

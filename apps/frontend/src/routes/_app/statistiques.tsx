@@ -120,7 +120,10 @@ const StatsPage = () => {
                 {topDomains?.map((d, i) => (
                   <div key={d.domain} className="flex items-center gap-3 text-sm">
                     <span className="w-6 text-muted-foreground">{i + 1}</span>
-                    <span className="flex-1 truncate" title={d.domain}>
+                    <span
+                      className="min-w-0 flex-1 truncate max-sm:wrap-anywhere max-sm:whitespace-normal"
+                      title={d.domain}
+                    >
                       {d.domain}
                     </span>
                     <RollingCount value={d.count} index={i} total={topDomains.length} />
@@ -147,7 +150,10 @@ const StatsPage = () => {
                 {topClients?.map((c, i) => (
                   <div key={c.ip} className="flex items-center gap-3 text-sm">
                     <span className="w-6 text-muted-foreground">{i + 1}</span>
-                    <span className="flex-1 truncate" title={c.alias ?? c.ip}>
+                    <span
+                      className="min-w-0 flex-1 truncate max-sm:wrap-anywhere max-sm:whitespace-normal"
+                      title={c.alias ?? c.ip}
+                    >
                       {c.alias ?? c.ip}
                     </span>
                     <RollingCount value={c.count} index={i} total={topClients.length} />

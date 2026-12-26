@@ -28,7 +28,7 @@ const DashboardPage = () => {
         <p className="text-muted-foreground">Vue d’ensemble du filtrage DNS</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatCard
           title="Requêtes (24h)"
           value={overview?.totalQueries24h}
@@ -106,9 +106,12 @@ const DashboardPage = () => {
               {topBlocked?.map((item, i) => (
                 <div
                   key={item.domain}
-                  className="flex h-8 items-center justify-between gap-4 text-sm"
+                  className="flex min-h-8 items-center justify-between gap-4 text-sm max-sm:py-1.5"
                 >
-                  <span className="truncate" title={item.domain}>
+                  <span
+                    className="min-w-0 truncate max-sm:wrap-anywhere max-sm:whitespace-normal"
+                    title={item.domain}
+                  >
                     {item.domain}
                   </span>
                   <RollingCount value={item.count} index={i} total={topBlocked.length} />

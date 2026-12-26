@@ -24,7 +24,7 @@ const CloseButton = () => {
   );
 };
 
-export const ErrorNotice = () => {
+export const ErrorNotice = ({ className }: { className?: string }) => {
   const { open, shown, onTransitionEnd } = useFadingError();
 
   if (!shown) return null;
@@ -34,6 +34,7 @@ export const ErrorNotice = () => {
       className={cn(
         "absolute inset-x-0 top-full mt-3 flex items-center gap-2 rounded-md border border-destructive bg-popover px-4 py-3 text-left font-sans text-sm font-semibold text-destructive transition-opacity duration-200 ease-out starting:opacity-0",
         !open && "opacity-0",
+        className,
       )}
       role="alert"
       inert={!open}
@@ -56,7 +57,7 @@ export const ErrorToast = () => {
       inert={!open}
       onTransitionEnd={onTransitionEnd}
       className={cn(
-        "event-surface fixed top-22 right-4 z-40 flex w-[calc(100%-2rem)] max-w-90 items-center gap-4 py-4 pr-4 pl-6 transition-opacity duration-200 motion-safe:animate-event xl:right-16",
+        "event-surface fixed top-(--below-navbar) right-[calc(1rem+var(--safe-right))] z-40 flex w-[calc(100%-2rem)] max-w-90 items-center gap-4 py-4 pr-4 pl-6 transition-opacity duration-200 motion-safe:animate-event xl:right-16",
         !open && "opacity-0",
       )}
     >

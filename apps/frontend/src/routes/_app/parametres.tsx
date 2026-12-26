@@ -84,7 +84,7 @@ const SettingsPage = () => {
         <p className="text-muted-foreground">Configuration du serveur DNS</p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>DNS</CardTitle>
@@ -94,7 +94,7 @@ const SettingsPage = () => {
               <settingsForm.Form className="space-y-4">
                 <settingsForm.AppField name="upstreams">
                   {(field) => (
-                    <field.TextField
+                    <field.VerbatimField
                       label="Serveurs upstream (séparés par virgule)"
                       disabled={!settings}
                     />
@@ -110,7 +110,7 @@ const SettingsPage = () => {
                     onValueChange={(blockResponse) => updateSettings.mutate({ blockResponse })}
                   />
                 </div>
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-4">
                   <Label htmlFor="log-blocked-only">Logger uniquement les bloquées</Label>
                   {settings ? (
                     <Switch
@@ -205,7 +205,7 @@ const SettingsPage = () => {
           </Card>
 
           <Card className="flex-1">
-            <CardHeader className="flex-row items-center justify-between gap-4">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-4">
               <CardTitle>Système</CardTitle>
               <Button
                 variant="outline"

@@ -21,7 +21,7 @@ const LoginPage = () => {
   });
 
   return (
-    <div className="flex min-h-screen w-full items-center justify-center px-4">
+    <div className="flex min-h-svh w-full items-center justify-center px-4 py-[calc(1rem+var(--safe-top))]">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-3xl text-bright">MyDNS</CardTitle>
@@ -31,11 +31,15 @@ const LoginPage = () => {
           <form.AppForm>
             <form.Form className="space-y-4">
               <form.AppField name="username">
-                {(field) => <field.TextField label="Identifiant" autoComplete="username" />}
+                {(field) => <field.VerbatimField label="Identifiant" autoComplete="username" />}
               </form.AppField>
               <form.AppField name="password">
                 {(field) => (
-                  <field.PasswordField label="Mot de passe" autoComplete="current-password" />
+                  <field.PasswordField
+                    label="Mot de passe"
+                    autoComplete="current-password"
+                    enterKeyHint="go"
+                  />
                 )}
               </form.AppField>
               <p role="alert" className="min-h-5">

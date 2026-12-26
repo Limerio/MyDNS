@@ -34,7 +34,7 @@ const AliasForm = ({ device, onSave }: AliasFormProps) => {
       <form.Form id={ALIAS_FORM_ID} className="-my-1">
         <form.AppField name="alias">
           {(field) => (
-            <field.TextField label="Alias" hideLabel maxLength={100} className="max-w-40" />
+            <field.TextField label="Alias" hideLabel maxLength={100} className="md:max-w-40" />
           )}
         </form.AppField>
       </form.Form>
@@ -78,9 +78,9 @@ const DevicesPage = () => {
           )}
           <table
             hidden={devices?.length === 0}
-            className="w-full min-w-[840px] table-fixed text-sm"
+            className="w-full table-fixed text-sm max-md:block md:min-w-[840px]"
           >
-            <thead>
+            <thead className="max-md:hidden">
               <tr className="border-b border-border text-left text-muted-foreground">
                 <th className="pb-2 w-36 pr-4">IP</th>
                 <th className="pb-2 pr-4">Alias</th>
@@ -90,22 +90,30 @@ const DevicesPage = () => {
                 <th className="w-36 pb-2">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-md:block">
               {!devices &&
                 Array.from({ length: 5 }, (_, i) => (
                   <tr
                     key={i}
-                    className="h-[49px] pointer-coarse:h-[61px] border-b border-border/60"
+                    className="h-[49px] border-b border-border/60 max-md:flex max-md:h-32 max-md:items-center pointer-coarse:md:h-[61px]"
                   >
-                    <td colSpan={6}>
+                    <td colSpan={6} className="max-md:w-full">
                       <Skeleton className="h-3 w-2/5" />
                     </td>
                   </tr>
                 ))}
               {devices?.map((d) => (
-                <tr key={d._id} className="border-b border-border/60">
-                  <td className="py-2 pr-4 break-all">{d.ip}</td>
-                  <td className="py-2 pr-4 wrap-anywhere">
+                <tr
+                  key={d._id}
+                  className="border-b border-border/60 max-md:grid max-md:grid-cols-[auto_minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-2 max-md:gap-y-1 max-md:py-3 max-md:last:border-0"
+                >
+                  <td className="break-all max-md:col-span-2 md:py-2 md:pr-4">{d.ip}</td>
+                  <td
+                    className={cn(
+                      "wrap-anywhere max-md:col-span-2 max-md:row-start-2 md:py-2 md:pr-4",
+                      !d.alias && editingId !== d._id && "max-md:hidden",
+                    )}
+                  >
                     <div className="grid grid-cols-[minmax(0,1fr)] items-center *:col-start-1 *:row-start-1">
                       <span
                         className={cn(
@@ -120,12 +128,21 @@ const DevicesPage = () => {
                       )}
                     </div>
                   </td>
-                  <td className="py-2 pr-4">{formatNumber(d.queryCount)}</td>
-                  <td className="py-2 pr-4">
-                    <Badge variant="soft">{formatNumber(d.blockedCount)}</Badge>
+                  <td className="max-md:row-start-3 max-md:text-xs md:py-2 md:pr-4">
+                    {formatNumber(d.queryCount)}
+                    <span className="md:hidden"> requêtes</span>
                   </td>
-                  <td className="py-2 pr-4 text-muted-foreground">{formatDate(d.lastSeen)}</td>
-                  <td className="py-2">
+                  <td className="max-md:row-start-3 md:py-2 md:pr-4">
+                    <Badge variant="soft">
+                      {formatNumber(d.blockedCount)}
+                      <span className="md:hidden">bloquées</span>
+                    </Badge>
+                  </td>
+                  <td className="text-muted-foreground max-md:col-span-3 max-md:row-start-4 max-md:text-xs md:py-2 md:pr-4">
+                    <span className="md:hidden">Dernière activité : </span>
+                    {formatDate(d.lastSeen)}
+                  </td>
+                  <td className="max-md:col-start-3 max-md:row-span-2 max-md:row-start-1 md:py-2">
                     <div className="flex items-center gap-2">
                       <Button
                         variant="ghost"

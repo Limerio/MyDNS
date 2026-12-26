@@ -74,11 +74,17 @@ const InputField = ({
 
 export const TextField = (props: TextFieldProps) => <InputField {...props} />;
 
+export const VerbatimField = (props: TextFieldProps) => (
+  <InputField autoCapitalize="none" autoCorrect="off" spellCheck={false} {...props} />
+);
+
 export const PasswordField = (
   props: TextFieldProps & { autoComplete: "current-password" | "new-password" },
 ) => <InputField {...props} type="password" />;
 
-export const NumberField = (props: TextFieldProps) => <InputField {...props} type="number" />;
+export const NumberField = (props: TextFieldProps) => (
+  <InputField {...props} type="number" inputMode="numeric" />
+);
 
 interface SelectFieldProps<T extends string> extends LabelProps {
   options: readonly { value: T; label: string }[];

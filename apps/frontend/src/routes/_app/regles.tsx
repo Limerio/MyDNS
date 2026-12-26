@@ -163,7 +163,7 @@ const RulesPage = () => {
                 </form.AppField>
                 <form.AppField name="pattern">
                   {(field) => (
-                    <field.TextField
+                    <field.VerbatimField
                       label="Domaine / motif"
                       placeholder="ads.example.com ou /^ads\./"
                     />

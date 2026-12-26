@@ -9,10 +9,11 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground enabled:hover:bg-primary-hover enabled:hover:shadow-(--glow-violet)",
-        destructive: "border-destructive text-destructive enabled:hover:bg-destructive/8",
-        outline: "border-control enabled:hover:bg-muted",
-        ghost: "text-bright not-disabled:hover:bg-muted",
+          "bg-primary text-primary-foreground enabled:hover:bg-primary-hover enabled:hover:shadow-(--glow-violet) enabled:active:bg-primary-hover",
+        destructive:
+          "border-destructive text-destructive enabled:hover:bg-destructive/8 enabled:active:bg-destructive/8",
+        outline: "border-control enabled:hover:bg-muted enabled:active:bg-muted",
+        ghost: "text-bright not-disabled:hover:bg-muted not-disabled:active:bg-muted",
       },
       size: {
         default:

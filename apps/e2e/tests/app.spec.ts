@@ -106,7 +106,15 @@ test("a blocklist can be added, synced, disabled and deleted", async ({ page }) 
   await expect(page.getByRole("switch")).toHaveCount(2);
   await page.getByRole("switch").first().click();
   await expect.poll(() => mydns.resolve("other.casino.example")).toBe("192.0.2.1");
-  await page.locator("button:has(svg.text-destructive)").first().click();
+  const remove = page.getByRole("button", { name: "Supprimer la liste Casinos" });
+  const dialog = page.getByRole("alertdialog");
+  await remove.click();
+  await expect(dialog).toContainText("La liste Casinos ne bloquera plus aucun domaine.");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  await remove.click();
+  await dialog.getByRole("button", { name: "Supprimer" }).click();
   await expect(page.getByText("Casinos", { exact: true })).toHaveCount(0);
   expect(problems).toEqual([]);
 });

@@ -32,6 +32,8 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("mydns_theme", theme);
+    const background = getComputedStyle(document.documentElement).getPropertyValue("--bg-primary");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", background.trim());
   }, [theme]);
 
   return (

@@ -5,8 +5,8 @@ import { fr } from "react-day-picker/locale";
 import { cn } from "@/lib/utils";
 
 const NAV_BUTTON =
-  "focus-ring grid size-10 cursor-pointer place-items-center rounded-sm transition-colors hover:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-45 pointer-coarse:size-11";
-const DAY_WIDTH = "w-10 max-[22.5rem]:w-9 min-[23.4375rem]:pointer-coarse:w-11";
+  "focus-ring grid size-10 cursor-pointer place-items-center rounded-sm transition-colors hover:bg-muted active:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-45 pointer-coarse:size-11";
+const DAY_WIDTH = "w-10 max-sm:w-full! pointer-coarse:w-11";
 const RANGE_END = "bg-muted [&>button]:bg-primary! [&>button]:text-primary-foreground";
 
 const Arrow = ({ orientation }: { orientation?: "up" | "down" | "left" | "right" }) => {
@@ -26,12 +26,12 @@ const Calendar = ({ className, ...props }: ComponentProps<typeof DayPicker>) => 
       button_next: NAV_BUTTON,
       month_caption:
         "flex h-10 items-center justify-center text-sm font-bold first-letter:uppercase pointer-coarse:h-11",
-      month_grid: "border-collapse",
+      month_grid: "border-collapse max-sm:w-full max-sm:table-fixed",
       weekday: cn(DAY_WIDTH, "h-9 text-xs font-medium text-muted-foreground"),
       day: "p-0 py-0.5",
       day_button: cn(
         DAY_WIDTH,
-        "focus-ring h-10 cursor-pointer rounded-sm text-sm transition-colors hover:bg-muted disabled:cursor-not-allowed pointer-coarse:h-11",
+        "focus-ring h-10 cursor-pointer rounded-sm text-sm transition-colors hover:bg-muted active:bg-muted disabled:cursor-not-allowed pointer-coarse:h-11",
       ),
       today: "font-bold text-bright",
       outside: "invisible",

@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { BlocklistSource, SyncStatus } from "@mydns/shared";
 import { useMutation } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Plus, ShieldOff, Trash2, TriangleAlert } from "lucide-react";
+import { DangerDialog } from "@/components/DangerDialog";
 import { LoadError } from "@/components/LoadErrorBoundary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,9 +31,33 @@ const SourceUrl = ({ url }: { url: string }) => {
   );
 };
 
+const DeleteSourceButton = ({ source }: { source: BlocklistSource }) => {
+  const [open, setOpen] = useState(false);
+  const deleteSource = useMutation(deleteBlocklistSourceMutation);
+
+  return (
+    <DangerDialog
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button variant="ghost" size="icon" aria-label={`Supprimer la liste ${source.name}`}>
+          <Trash2 className="size-4 text-destructive" />
+        </Button>
+      }
+      title={"Supprimer la liste\u00a0?"}
+      acceptLabel="Supprimer"
+      declineLabel="Annuler"
+      onAccept={() => deleteSource.mutate(source._id, { onSuccess: () => setOpen(false) })}
+      pending={deleteSource.isPending}
+    >
+      La liste <span className="wrap-anywhere text-bright">{source.name}</span> ne bloquera plus
+      aucun domaine.
+    </DangerDialog>
+  );
+};
+
 const SourceRow = ({ source }: { source: BlocklistSource }) => {
   const toggleSource = useMutation(updateBlocklistSourceMutation);
-  const deleteSource = useMutation(deleteBlocklistSourceMutation);
 
   return (
     <div className="flex items-center justify-between gap-4 py-4">
@@ -57,15 +82,7 @@ const SourceRow = ({ source }: { source: BlocklistSource }) => {
           checked={source.enabled}
           onCheckedChange={(enabled) => toggleSource.mutate({ id: source._id, enabled })}
         />
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={deleteSource.isPending}
-          onClick={() => deleteSource.mutate(source._id)}
-          aria-label={`Supprimer la liste ${source.name}`}
-        >
-          <Trash2 className="size-4 text-destructive" />
-        </Button>
+        <DeleteSourceButton source={source} />
       </div>
     </div>
   );
@@ -93,7 +110,7 @@ export const SourceList = ({ sources, failed, onAdd }: SourceListProps) => {
   return (
     <div
       ref={scrollRef}
-      className="-mx-1 max-h-[70dvh] overflow-y-auto px-1 md:max-h-none md:min-h-0 md:flex-1"
+      className="-mx-1 max-h-[70svh] overflow-y-auto px-1 md:max-h-none md:min-h-0 md:flex-1"
     >
       {!sources &&
         (failed ? (

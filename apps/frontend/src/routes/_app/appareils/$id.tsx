@@ -28,7 +28,7 @@ const DeviceDetailPage = () => {
 
   return (
     <div className="w-full space-y-6">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 max-sm:-ml-2 max-sm:gap-1">
         <Button variant="ghost" size="icon" asChild aria-label="Retour aux appareils">
           <Link to="/appareils">
             <ArrowLeft className="size-4" />
@@ -42,21 +42,21 @@ const DeviceDetailPage = () => {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-3 sm:gap-4">
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="flex items-baseline justify-between gap-4 pt-6 max-sm:px-4 max-sm:py-3 sm:block">
             <p className="text-sm text-muted-foreground">Requêtes</p>
             <p className="text-2xl font-bold">{device ? formatNumber(device.queryCount) : "—"}</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="flex items-baseline justify-between gap-4 pt-6 max-sm:px-4 max-sm:py-3 sm:block">
             <p className="text-sm text-muted-foreground">Bloquées</p>
             <p className="text-2xl font-bold">{device ? formatNumber(device.blockedCount) : "—"}</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="pt-6">
+          <CardContent className="flex items-baseline justify-between gap-4 pt-6 max-sm:px-4 max-sm:py-3 sm:block">
             <p className="text-sm text-muted-foreground">Taux blocage</p>
             <p className="text-2xl font-bold">{device ? `${blockedPercent} %` : "—"}</p>
           </CardContent>
@@ -71,12 +71,12 @@ const DeviceDetailPage = () => {
           <div
             ref={listRef}
             className={cn(
-              "h-[520px] overflow-auto transition-opacity duration-150 ease-out",
+              "h-[min(520px,65svh)] overflow-auto md:h-[520px] transition-opacity duration-150 ease-out",
               isPlaceholderData && "opacity-60 delay-100",
             )}
           >
-            <table className="w-full min-w-[640px] table-fixed text-sm">
-              <thead>
+            <table className="w-full table-fixed text-sm max-md:block">
+              <thead className="max-md:hidden">
                 <tr className="border-b border-border text-left text-muted-foreground">
                   <th className="pb-2 w-44 pr-4">Horodatage</th>
                   <th className="pb-2 pr-4">Domaine</th>
@@ -84,17 +84,24 @@ const DeviceDetailPage = () => {
                   <th className="w-20 pb-2">Temps</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-md:block">
                 {queries?.items.map((q) => (
-                  <tr key={q._id} className="border-b border-border/60">
-                    <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">
+                  <tr
+                    key={q._id}
+                    className="border-b border-border/60 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:py-2"
+                  >
+                    <td className="whitespace-nowrap text-muted-foreground max-md:row-start-2 max-md:text-xs md:py-2 md:pr-4">
                       {formatDate(q.timestamp)}
                     </td>
-                    <td className="py-2 pr-4 break-all">{q.domain}</td>
-                    <td className="py-2 pr-4">
+                    <td className="max-md:wrap-anywhere md:break-all md:py-2 md:pr-4">
+                      {q.domain}
+                    </td>
+                    <td className="max-md:justify-self-end md:py-2 md:pr-4">
                       <ActionBadge action={q.action} />
                     </td>
-                    <td className="py-2">{q.responseTimeMs} ms</td>
+                    <td className="max-md:row-start-2 max-md:text-right max-md:text-xs max-md:text-muted-foreground md:py-2">
+                      {q.responseTimeMs} ms
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -104,7 +111,9 @@ const DeviceDetailPage = () => {
                 Les requêtes de cet appareil ont été purgées ou ne sont plus conservées.
               </Empty>
             )}
-            {!queries && <SkeletonRows count={12} className="h-[43px] border-b border-border/60" />}
+            {!queries && (
+              <SkeletonRows count={12} className="h-16 border-b md:h-[43px] border-border/60" />
+            )}
           </div>
           <Pagination page={page} totalPages={queries?.totalPages} onChange={setPage} />
         </CardContent>

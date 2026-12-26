@@ -49,21 +49,24 @@ export const PeriodFilter = ({ days, onDaysChange }: PeriodFilterProps) => {
     <div className="flex flex-wrap items-center gap-3">
       <TabsList>
         {PERIODS.map(({ value, label }) => (
-          <TabsTrigger key={value} value={value} className="px-2.5 sm:px-3">
+          <TabsTrigger key={value} value={value} className="max-[22.5rem]:text-xs">
             {label}
           </TabsTrigger>
         ))}
       </TabsList>
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>
-          <Button variant="outline" className={cn("h-12", days && "bg-muted text-bright")}>
+          <Button
+            variant="outline"
+            className={cn("h-12 max-sm:w-full", days && "bg-muted text-bright")}
+          >
             <CalendarDays /> {days ? formatDays(days) : "Personnalisé"}
           </Button>
         </PopoverTrigger>
-        <PopoverContent aria-label="Choisir une période">
+        <PopoverContent aria-label="Choisir une période" className="max-sm:w-[calc(100vw-2rem)]">
           <Calendar
             mode="range"
-            className="p-4"
+            className="p-4 max-sm:w-full max-sm:p-3"
             numberOfMonths={wide ? 2 : 1}
             defaultMonth={
               days?.from ?? new Date(today.getFullYear(), today.getMonth() - (wide ? 1 : 0))
@@ -73,7 +76,7 @@ export const PeriodFilter = ({ days, onDaysChange }: PeriodFilterProps) => {
             selected={draft}
             onSelect={setDraft}
           />
-          <div className="flex items-center justify-between gap-4 border-t px-4 py-3">
+          <div className="flex items-center justify-between sticky bottom-0 gap-4 border-t bg-popover px-4 py-3">
             <p className="text-sm text-muted-foreground" aria-live="polite">
               {chosen ? formatDays(chosen) : "Choisissez un début et une fin"}
             </p>
