@@ -27,7 +27,7 @@ RUN case "$TARGETARCH" in \
     && rustup target add "$(cat /target)"
 
 COPY Cargo.toml Cargo.lock ./
-COPY apps/backend-rs ./apps/backend-rs
+COPY apps/backend ./apps/backend
 COPY bench/load ./bench/load
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/app/target,id=mydns-target-$TARGETARCH \

@@ -5,7 +5,7 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-migrations = Path(__file__).resolve().parents[1] / "apps/backend-rs/migrations/sqlite"
+migrations = Path(__file__).resolve().parents[1] / "apps/backend/migrations/sqlite"
 db = sqlite3.connect(":memory:")
 db.executescript((migrations / "0001_init.sql").read_text())
 db.execute("""

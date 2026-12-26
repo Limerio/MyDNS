@@ -31,7 +31,7 @@ pnpm dev:all        # backend (port 3000, DNS 5300, données dans ./data) + fron
 pnpm start          # le même backend, compilé en mode release
 ```
 
-Le backend est dans `apps/backend-rs`. Voir les décisions d'architecture dans [docs/adr](docs/adr).
+Le backend est dans `apps/backend`. Voir les décisions d'architecture dans [docs/adr](docs/adr).
 
 ```bash
 pnpm rust:check

@@ -5,6 +5,6 @@
 ## Consequences
 
 - `pnpm run` and `pnpm exec` use the pinned toolchain. Calling `cargo` directly uses whatever is on the `PATH`.
-- To add a crate, run `pnpm add crate:<name>` in `apps/backend-rs`, then `pnpm exec cargo check` to put `Cargo.lock` back in cargo's order.
+- To add a crate, run `pnpm add crate:<name>` in `apps/backend`, then `pnpm exec cargo check` to put `Cargo.lock` back in cargo's order.
 - After editing `Cargo.toml` by hand, run `pnpm exec cargo check`. If it fails with `no matching package named ...`, run `pnpm add crate:<name>@<version>` for the crate you edited: `pnpm install` does not pick up the edit.
 - `minimumReleaseAge` in `pnpm-workspace.yaml` keeps npm versions younger than 7 days out of the lockfile, but pnpm does not apply it to the crates in `Cargo.toml`. After `pnpm update`, check the release dates of the crates that changed in `Cargo.lock`.
