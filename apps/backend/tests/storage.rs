@@ -763,6 +763,8 @@ async fn documents_written_by_the_node_backend_are_readable() {
     )
     .await
     .unwrap();
+    let replaced = mongodb::IndexModel::builder().keys(doc! { "timestamp": -1 });
+    logs.create_index(replaced.build()).await.unwrap();
 
     let vars = [("DB_BACKEND", "mongodb"), ("MONGODB_URI", uri.as_str())];
     let storage = db::connect(&config(&vars)).await.unwrap();
@@ -783,6 +785,8 @@ async fn documents_written_by_the_node_backend_are_readable() {
         names.iter().filter(|name| *name == "timestamp_1").count(),
         1
     );
+    assert!(names.contains(&"timestamp_-1__id_-1".to_owned()));
+    assert!(!names.contains(&"timestamp_-1".to_owned()));
 }
 
 /// The server has no transactions, so a crash can come between two writes.
@@ -812,4 +816,47 @@ async fn mongodb_does_not_repeat_logs_stored_without_their_position() {
     let filter = LogFilter::default();
     let page = db.storage.query_logs(&filter, LogOrder::NEWEST_FIRST, 1, 1);
     assert_eq!(page.await.unwrap().total, 400);
+}
+
+/// The limits are lowered because reaching the real ones takes millions of logs.
+#[tokio::test]
+#[ignore = "needs TEST_MONGODB_URI, run `pnpm rust:test:db`"]
+async fn mongodb_reads_more_logs_than_fit_in_its_memory_limits() {
+    let db = mongodb().await;
+    let DatabaseConfig::Mongodb { uri } = &db.config else {
+        unreachable!()
+    };
+    let client = mongodb::Client::with_uri_str(uri.expose()).await.unwrap();
+    let limit = async |bytes: i64| {
+        let limits = doc! {
+            "setParameter": 1,
+            "internalQueryMaxBlockingSortMemoryUsageBytes": bytes,
+            "internalDocumentSourceGroupMaxMemoryBytes": bytes,
+        };
+        client.database("admin").run_command(limits).await.unwrap();
+    };
+    let logs: Vec<_> = (0..2000)
+        .map(|n| {
+            let domain = format!("{n:04}.{}.example", "x".repeat(200));
+            log(n * 10, "10.0.0.1", &domain, QueryAction::Allowed)
+        })
+        .collect();
+    store(&*db.storage, &logs, &[]).await;
+
+    limit(100 * 1024).await;
+    let period = Timestamp::now().minus_millis(3_600_000)..Timestamp::now();
+    let top = db.storage.top_domains(period, None, 10).await;
+    let last_page = async |sort| {
+        let direction = SortDirection::Desc;
+        let order = LogOrder { sort, direction };
+        let filter = LogFilter::default();
+        db.storage.query_logs(&filter, order, 40, 50).await
+    };
+    let newest_first = last_page(LogSort::Timestamp).await;
+    let by_domain = last_page(LogSort::Domain).await;
+    limit(100 * 1024 * 1024).await;
+
+    assert_eq!(top.unwrap().len(), 10);
+    assert_eq!(newest_first.unwrap().items[49].domain, logs[1999].domain);
+    assert_eq!(by_domain.unwrap().items[49].domain, logs[0].domain);
 }

@@ -48,7 +48,7 @@ Measured on 2026-12-26 and 27 on the same laptop, at commit af05370, with the de
 
 - **The database hardly changes the speed of DNS**, because an answer waits for the journal, not for the database.
 - **Except when the journal is full.** The flat-out tests answer 25 to 35 million queries in a few minutes. MongoDB stores them the slowest, so its journal reaches 1 GB and DNS slows down to the speed of MongoDB. The 1-core tests come last and show it. PostgreSQL also reached the limit, for a shorter time. At up to 200,000 queries per second for a few seconds, no database lost a query.
-- **After that load, the hourly statistics failed on MongoDB**: grouping that many queries exceeds its memory limit (error 292). The log itself is complete.
+- **After that load, the hourly statistics failed on MongoDB**: grouping that many queries exceeded its memory limit (error 292). The log itself was complete. This is fixed since: MyDNS now lets MongoDB use the disk for such queries.
 - CPU at 1,000 queries/s varies between passes, from 3.6% to 8.3% with PostgreSQL. The differences between the databases on that line mean nothing.
 
 These figures come from an extended copy of `bench/run.mjs`. `pnpm bench` itself covers SQLite and MongoDB.

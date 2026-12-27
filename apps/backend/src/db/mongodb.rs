@@ -21,7 +21,9 @@ use crate::model::{
 const DEFAULT_DATABASE: &str = "test";
 const MAX_POOL_SIZE: u32 = 8;
 const TTL_INDEX: &str = "timestamp_1";
+const REPLACED_INDEX: &str = "timestamp_-1";
 const DUPLICATE_KEY: i32 = 11000;
+const INDEX_NOT_FOUND: i32 = 27;
 
 pub struct MongodbStorage {
     client: Client,
@@ -57,7 +59,7 @@ impl MongodbStorage {
             (
                 "query_logs",
                 vec![
-                    index(doc! { "timestamp": -1 }),
+                    index(doc! { "timestamp": -1, "_id": -1 }),
                     index(doc! { "domain": 1, "timestamp": -1 }),
                     index(doc! { "clientIp": 1, "timestamp": -1 }),
                     index(doc! { "action": 1, "timestamp": -1 }),
@@ -75,7 +77,14 @@ impl MongodbStorage {
                 .await
                 .map_err(StorageError::new)?;
         }
-        Ok(())
+        let dropped = self
+            .collection("query_logs")
+            .drop_index(REPLACED_INDEX)
+            .await;
+        match dropped {
+            Err(error) if !index_not_found(&error) => Err(StorageError::new(error)),
+            _ => Ok(()),
+        }
     }
 
     async fn ensure_ttl_index(&self, retention_days: i64) -> Result<()> {
@@ -176,6 +185,7 @@ impl MongodbStorage {
             .sort(log_sort(order))
             .skip(skip)
             .limit(limit)
+            .allow_disk_use(true)
             .await
             .map_err(StorageError::new)?
             .try_collect()
@@ -187,6 +197,7 @@ impl MongodbStorage {
     async fn aggregate(&self, pipeline: Vec<Document>) -> Result<Vec<Document>> {
         self.collection("query_logs")
             .aggregate(pipeline)
+            .allow_disk_use(true)
             .await
             .map_err(StorageError::new)?
             .try_collect()
@@ -252,6 +263,10 @@ fn only_duplicates(error: &mongodb::error::Error) -> bool {
             .write_errors
             .as_ref()
             .is_some_and(|errors| errors.iter().all(|error| error.code == DUPLICATE_KEY))
+}
+
+fn index_not_found(error: &mongodb::error::Error) -> bool {
+    matches!(&*error.kind, ErrorKind::Command(command) if command.code == INDEX_NOT_FOUND)
 }
 
 fn missing(field: &str) -> StorageError {
