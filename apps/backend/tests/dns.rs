@@ -201,8 +201,14 @@ async fn concurrent_queries_get_their_own_answers_over_reused_sockets() {
     .await;
     let server = serve(settings(&[&upstream])).await;
 
+    // Linux drops what does not fit in the receive buffer of a socket, about 300
+    // packets. The upstream would then count fewer queries than it was sent.
+    const AT_ONCE: usize = 100;
     let mut clients = JoinSet::new();
     for number in 0..500_u16 {
+        if clients.len() == AT_ONCE {
+            clients.join_next().await.unwrap().unwrap();
+        }
         let address = server.address;
         clients.spawn(async move {
             let request = query(&format!("h{number}.example"), RecordType::A);
