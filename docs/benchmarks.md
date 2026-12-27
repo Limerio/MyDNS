@@ -25,11 +25,37 @@ The Node backend has since been removed, so its columns are a historical record:
 | p99 at 100 queries/s, cached            |             92.8 ms |                        0.4 ms |                  0.7 ms |                        0.6 ms |
 | Highest rate with no loss               |               250/s | 200,000/s, the highest tested |                10,000/s | 200,000/s, the highest tested |
 
-Rust with MongoDB instead of SQLite performs about the same: 16 MB idle, 23 MB at most, 469,089 cached queries per second.
+This table predates the journal and the allocator change described below. The next section has the current figures, for each database.
+
+## SQLite, PostgreSQL and MongoDB
+
+Measured on 2026-12-26 and 27 on the same laptop, at commit af05370, with the default lists. Each figure is the mean of two full passes, and the highest memory is that of the worst pass. The server had 4 cores and 1 GB of memory. PostgreSQL 16 and MongoDB 4.4 ran in their own container with 2 other cores, with default settings except a 256 MB cache for MongoDB. SQLite runs inside MyDNS, on its cores.
+
+|                                                | Node, MongoDB |   Rust, SQLite | Rust, PostgreSQL | Rust, MongoDB |
+| ---------------------------------------------- | ------------: | -------------: | ---------------: | ------------: |
+| Memory of MyDNS, idle / highest                |  107 / 224 MB |     22 / 53 MB |       20 / 44 MB |    22 / 50 MB |
+| Memory of the database on top, at the end      |        455 MB |           none |           210 MB |        531 MB |
+| CPU at 1,000 queries/s, share of a core        |          114% |             6% |               6% |            4% |
+| Answered at 1,000 queries/s                    |           32% |           100% |             100% |          100% |
+| Highest rate with no loss, 200,000/s tested    |         250/s |      200,000/s |        200,000/s |     200,000/s |
+| Cached, flat out                               |         245/s |      524,000/s |        506,000/s |     461,000/s |
+| Blocked, flat out                              |      14,900/s |      550,000/s |        551,000/s |     530,000/s |
+| Forwarded, flat out                            |         161/s |      319,000/s |        316,000/s |     284,000/s |
+| Cached, flat out on 1 core, both passes        |   226 / 238/s | 344K / 375K /s |   432K / 430K /s | 31K / 118K /s |
+| Queries stored after the flat-out load, of all |          100% |           100% |             100% |          100% |
+| Time to store the backlog afterwards           |           1 s |           23 s |          2.5 min |        17 min |
+| Log on disk, per million queries               |             - |         173 MB |           197 MB |         97 MB |
+
+- **The database hardly changes the speed of DNS**, because an answer waits for the journal, not for the database.
+- **Except when the journal is full.** The flat-out tests answer 25 to 35 million queries in a few minutes. MongoDB stores them the slowest, so its journal reaches 1 GB and DNS slows down to the speed of MongoDB. The 1-core tests come last and show it. PostgreSQL also reached the limit, for a shorter time. At up to 200,000 queries per second for a few seconds, no database lost a query.
+- **After that load, the hourly statistics failed on MongoDB**: grouping that many queries exceeds its memory limit (error 292). The log itself is complete.
+- CPU at 1,000 queries/s varies between passes, from 3.6% to 8.3% with PostgreSQL. The differences between the databases on that line mean nothing.
+
+These figures come from an extended copy of `bench/run.mjs`. `pnpm bench` itself covers SQLite and MongoDB.
 
 ## Logging every query
 
-Measured on 2026-12-24 on the same laptop, one full run of each version on an idle machine. "Before" is commit ba12a56, "after" adds the journal of [ADR 4](adr/0004-every-answered-query-reaches-the-log.md). The table above predates it.
+Measured on 2026-12-24 on the same laptop, one full run of each version on an idle machine. "Before" is commit ba12a56, "after" adds the journal of [ADR 4](adr/0004-every-answered-query-reaches-the-log.md). The first table of this page predates it.
 
 |                                             |                Before |                 After |
 | ------------------------------------------- | --------------------: | --------------------: |
@@ -69,7 +95,7 @@ The memory figure should carry over to a Pi. The others depend on its processor 
 
 ## Found by the benchmark
 
-- The allocator of musl takes one global lock. `mimalloc` replaces it since 2026-12-24: with a load generator fast enough to saturate four cores, they answer about 1.4 times as many cached and blocked queries. `pnpm bench` shows less, because its generator is the limit. It peaked at 94 MB with its default settings, over the budget, so `deploy/` sets `MIMALLOC_PURGE_DELAY=0` and `MIMALLOC_ARENA_EAGER_COMMIT=0`: 22 MB idle and 36 MB at most, against 17 and 27 MB with musl. The table above predates the change.
+- The allocator of musl takes one global lock. `mimalloc` replaces it since 2026-12-24: with a load generator fast enough to saturate four cores, they answer about 1.4 times as many cached and blocked queries. `pnpm bench` shows less, because its generator is the limit. It peaked at 94 MB with its default settings, over the budget, so `deploy/` sets `MIMALLOC_PURGE_DELAY=0` and `MIMALLOC_ARENA_EAGER_COMMIT=0`: 22 MB idle and 36 MB at most, against 17 and 27 MB with musl. The first table of this page predates the change.
 - Two forwarded queries could share an ID in a rare race, and one was refused. Fixed, with a test.
 - `temp_store = MEMORY`, which RDNS-2 asked for, let the hourly rollup hold every distinct domain in memory: 757 MB after 9.5 million logged queries. SQLite now uses a temporary file in `DATA_DIR`.
 
