@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { login, open, select } from "./navigation";
 import { MyDns, PASSWORD } from "./server";
 
@@ -15,6 +15,19 @@ test.beforeEach(({ page }) => {
     if (response.status() >= 400) problems.push(`${response.status()} ${response.url()}`);
   });
 });
+
+const refuseSettings = async (page: Page) => {
+  await page.route(/\/settings$/, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({
+          status: 400,
+          json: { error: { formErrors: [], fieldErrors: { rateLimitPerIp: ["Non"] } } },
+        })
+      : route.fallback(),
+  );
+  await page.getByLabel("Rate limit (req/s par IP)").fill("50");
+  await page.getByRole("button", { name: "Sauvegarder" }).click();
+};
 
 test("the log retention is only saved with the button", async ({ page }) => {
   await login(page, mydns.url);
@@ -38,16 +51,7 @@ test("the log retention is only saved with the button", async ({ page }) => {
 test("a failed action shows its error until it is dismissed", async ({ page }) => {
   await login(page, mydns.url);
   await open(page, "Paramètres");
-  await page.route(/\/settings$/, (route) =>
-    route.request().method() === "PATCH"
-      ? route.fulfill({
-          status: 400,
-          json: { error: { formErrors: [], fieldErrors: { rateLimitPerIp: ["Non"] } } },
-        })
-      : route.fallback(),
-  );
-  await page.getByLabel("Rate limit (req/s par IP)").fill("50");
-  await page.getByRole("button", { name: "Sauvegarder" }).click();
+  await refuseSettings(page);
   await expect(page.getByRole("alert")).toContainText("rateLimitPerIp");
   await page.getByRole("button", { name: "Fermer le message" }).click();
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -255,3 +259,24 @@ test("the security policy lets every font load", async ({ page }) => {
   });
   expect(blocked).toBe(0);
 });
+
+for (const delay of [0, 100]) {
+  test(`an error dismissed ${delay} ms after it appears goes away`, async ({ page }) => {
+    await login(page, mydns.url);
+    await open(page, "Paramètres");
+    await page.evaluate((wait) => {
+      const observer = new MutationObserver(() => {
+        const close = document.querySelector<HTMLElement>('[aria-label="Fermer le message"]');
+        if (!close) return;
+        observer.disconnect();
+        document.body.dataset.dismissed = "";
+        if (wait) setTimeout(() => close.click(), wait);
+        else close.click();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }, delay);
+    await refuseSettings(page);
+    await expect(page.locator("body[data-dismissed]")).toBeAttached();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+}

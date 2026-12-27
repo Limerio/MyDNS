@@ -1,18 +1,23 @@
-import { useState, type TransitionEvent } from "react";
+import { useEffect, useState } from "react";
 import { TriangleAlert, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useNoticeStore } from "@/stores/notice";
+
+const FADE_MS = 200;
 
 const useFadingError = () => {
   const error = useNoticeStore((s) => s.error);
   const [shown, setShown] = useState(error);
   if (error && error !== shown) setShown(error);
 
-  const onTransitionEnd = (event: TransitionEvent) => {
-    if (!error && event.target === event.currentTarget) setShown(null);
-  };
-  return { open: error !== null, shown, onTransitionEnd };
+  useEffect(() => {
+    if (error) return;
+    const timer = setTimeout(() => setShown(null), FADE_MS);
+    return () => clearTimeout(timer);
+  }, [error]);
+
+  return { open: error !== null, shown };
 };
 
 const CloseButton = () => {
@@ -25,7 +30,7 @@ const CloseButton = () => {
 };
 
 export const ErrorNotice = ({ className }: { className?: string }) => {
-  const { open, shown, onTransitionEnd } = useFadingError();
+  const { open, shown } = useFadingError();
 
   if (!shown) return null;
 
@@ -38,7 +43,6 @@ export const ErrorNotice = ({ className }: { className?: string }) => {
       )}
       role="alert"
       inert={!open}
-      onTransitionEnd={onTransitionEnd}
     >
       <TriangleAlert className="size-4 shrink-0" />
       <p className="min-w-0 flex-1 wrap-break-word">{shown}</p>
@@ -48,14 +52,13 @@ export const ErrorNotice = ({ className }: { className?: string }) => {
 };
 
 export const ErrorToast = () => {
-  const { open, shown, onTransitionEnd } = useFadingError();
+  const { open, shown } = useFadingError();
   if (!shown) return null;
 
   return (
     <div
       role="alert"
       inert={!open}
-      onTransitionEnd={onTransitionEnd}
       className={cn(
         "event-surface fixed top-(--below-navbar) right-[calc(1rem+var(--safe-right))] z-40 flex w-[calc(100%-2rem)] max-w-90 items-center gap-4 py-4 pr-4 pl-6 transition-opacity duration-200 motion-safe:animate-event xl:right-16",
         !open && "opacity-0",
